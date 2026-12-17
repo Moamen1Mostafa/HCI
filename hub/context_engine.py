@@ -12,8 +12,18 @@ Context sources
   inside restaurant  -> Bluetooth beacon discovered (Games locked / unlocked)
   lighting           -> camera frame brightness     (warning + larger targets)
   hand distance      -> size of the hand skeleton   ("move closer" hint)
+Phase IV (hub/adaptive.py)
+  who the user is    -> face identification          (alongside Bluetooth)
+  emotion            -> our FER-2013 CNN             (simplify / help / treats / cheaper)
+  gaze               -> our calibrated gaze model    (dwell highlight, attention ranking, AR)
+  objects            -> our YOLO11 model             (refill, games, served)
+  actions            -> $1 on skeleton + objects     (wave = call staff ...)
+  scenario stage     -> hub/scenario.py              (arrival ... games)
+  staff content      -> context_content table (CRUD in staff.html)
 """
 from datetime import datetime
+
+from hub import adaptive
 
 GREETINGS = {
     "en": {"breakfast": "Good morning", "lunch": "Good afternoon", "dinner": "Good evening", "late": "Welcome, night owl"},
@@ -37,7 +47,7 @@ def meal_period(hour, periods_cfg):
     return "lunch"
 
 
-def compute(menu, user, env, cfg, now=None, hour_override=None):
+def compute(menu, user, env, cfg, now=None, hour_override=None, contents=None, attention=None, scenario_stage=None):
     """
     menu: menu.json dict
     user: user dict from users.json, or None for a guest
@@ -59,7 +69,8 @@ def compute(menu, user, env, cfg, now=None, hour_override=None):
     name = user["name"] if user else None
     greeting = GREETINGS[lang][period] + (f", {name}" if name else "")
     if user:
-        rules.append(f"Bluetooth phone recognised → user {name} ({user['id']})")
+        how = "Face ID" if env.get("user_source") == "face" else "Bluetooth phone"
+        rules.append(f"{how} recognised → user {name} ({user['id']})")
         if lang == "ar":
             rules.append("User language is Arabic → Arabic greeting and category names")
     else:
@@ -135,7 +146,7 @@ def compute(menu, user, env, cfg, now=None, hour_override=None):
     rules.append("Restaurant beacon found → Games unlocked" if in_rest else
                  "Restaurant beacon not found → Games locked")
 
-    return {
+    ctx = {
         "hour": hour,
         "meal_period": period,
         "period_label": PERIOD_LABEL[period],
@@ -158,6 +169,8 @@ def compute(menu, user, env, cfg, now=None, hour_override=None):
         "warnings": warnings,
         "rules_fired": rules,
     }
+    # Phase IV: staff-managed context content + emotion / gaze / object adaptation
+    return adaptive.apply(ctx, menu, user, env, contents or [], attention or {}, scenario_stage)
 
 
 def _is_signature(item_id, period):

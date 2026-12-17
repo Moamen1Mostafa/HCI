@@ -280,3 +280,107 @@ body.hand-mode .hand-bar { display: grid; }
   .order-col { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ======================================================================
+   Phase IV — context content, adaptive interface, profile, gaze, experiments
+   (same tokens as the Figma kit: forest / terracotta / sage / canvas, Lora + Inter)
+   ====================================================================== */
+.btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.sess-mid { display: flex; align-items: center; gap: 10px; }
+.emo-chip { background: var(--sage); color: var(--forest); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
+.link-btn.danger, .danger { color: var(--danger); }
+.link-btn svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+
+/* staff-managed context content (banners / offers / recommendations / AR) */
+#ctx-content { display: flex; gap: 12px; padding: 10px 48px 0; flex-shrink: 0; }
+.ctx-banner { flex: 1; display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--divider); border-left: 4px solid var(--forest);
+  border-radius: 12px; padding: 10px 14px; min-width: 0; animation: fade .25s; }
+.ctx-banner.offer { border-left-color: var(--terracotta); }
+.ctx-banner.ar { border-left-color: #2a6653; background: linear-gradient(90deg, var(--sage), var(--surface)); }
+.ctx-banner.treat { border-left-color: #c2622f; }
+.ctx-banner .kind { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--secondary); writing-mode: vertical-rl; transform: rotate(180deg); }
+.ctx-banner div { flex: 1; min-width: 0; }
+.ctx-banner b { display: block; font: 400 18px/1.25 var(--serif); color: var(--forest); }
+.ctx-banner small { color: var(--secondary); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.warning.adapt { background: var(--sage) !important; color: var(--forest) !important; gap: 14px !important; }
+.warning.adapt span { flex: 1; font-size: 16px; }
+.warning.tip { background: #eef2f7 !important; color: #2b4a6f !important; }
+
+/* recommended / gazed dishes */
+.card { position: relative; }
+.card.rec { border-color: var(--terracotta); box-shadow: 0 0 0 2px var(--terra-soft); }
+.rec-chip { position: absolute; z-index: 2; top: -10px; right: 14px; background: var(--terracotta); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
+.card.gazed { border-color: var(--forest); box-shadow: 0 0 0 3px rgba(23,62,50,.25); transform: translateY(-2px); transition: transform .2s, box-shadow .2s; }
+.gaze-chip { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 10px; border-radius: 10px; background: var(--sage); color: var(--forest); font-size: 13px; font-weight: 600; }
+.gaze-chip span { flex: 1; }
+.gaze-chip .link-btn { min-height: 32px; }
+
+/* simplified interface (frustration detected) */
+body.simplify .hand-hints, body.simplify #featured, body.simplify .member-row, body.simplify .reorder,
+body.simplify .order-col > small, body.simplify .card p { display: none !important; }
+body.simplify .card h3 { font-size: 26px; }
+body.simplify .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+/* gaze: missed area emphasis + looking away */
+body.attn-cart #btn-cart, body.attn-cart #btn-review-panel { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(165,76,53,.0); } 50% { box-shadow: 0 0 0 8px rgba(165,76,53,.35); } }
+body.away::after { content: "Paused while you look away"; position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 90;
+  background: var(--charcoal); color: #fff; font-size: 12px; padding: 6px 14px; border-radius: 99px; opacity: .85; }
+#gaze-dot { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; z-index: 120; pointer-events: none;
+  background: radial-gradient(circle, rgba(42,102,83,.55), rgba(42,102,83,0) 70%); transition: transform .08s linear; }
+
+/* sheet extras */
+.sheet-tools { display: flex; gap: 4px; margin: -6px 0 6px; }
+#sheet-fav.on { color: var(--terracotta); }
+#sheet-fav.on svg { fill: var(--terracotta); }
+.cheaper { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--sage); display: flex; flex-direction: column; gap: 6px; }
+.cheaper b { color: var(--forest); }
+.mini-dish { display: flex; justify-content: space-between; padding: 8px 10px; background: var(--surface); border-radius: 8px; font-size: 14px; }
+
+/* profile */
+.profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; text-align: left; }
+.profile-grid .panel { display: flex; flex-direction: column; gap: 10px; }
+.pf-list .mini, .mini { padding: 8px 0; border-top: 1px solid var(--divider); font-size: 13px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.progress { height: 8px; border-radius: 99px; background: var(--sage); overflow: hidden; }
+.progress > div { height: 100%; background: var(--forest); transition: width .3s; }
+
+/* gaze calibration */
+#gaze-calib { position: fixed; inset: 0; z-index: 200; background: var(--canvas); }
+.gc-text { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 90vw); text-align: center; }
+.gc-dot { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--terracotta); box-shadow: 0 0 0 8px var(--terra-soft); }
+.gc-dot::after { content: ""; position: absolute; left: 13px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.gc-dot.shrink { transition: transform 1.3s ease-in; transform: scale(.35); }
+
+/* context panel extras */
+.steps-mini { display: flex; gap: 3px; margin: 4px 0 6px; }
+.steps-mini span { flex: 1; text-align: center; font-size: 10px; padding: 3px 0; border-radius: 4px; background: var(--disabled); color: var(--secondary); }
+.steps-mini span.done { background: var(--sage); color: var(--forest); }
+.steps-mini span.now { background: var(--forest); color: #fff; font-weight: 700; }
+.hist-mini { padding-left: 16px; margin: 6px 0 12px; font-size: 12px; }
+.sensors { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 12px; font-size: 12px; }
+.sensors .dot { margin-left: 0; }
+.demo-objs { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-objs label { display: inline-flex !important; gap: 4px; font-weight: 400 !important; }
+
+/* experiment mode */
+#exp-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 95; display: flex; align-items: center; gap: 14px; padding: 8px 18px;
+  background: var(--charcoal); color: #fff; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+#exp-bar .pill { background: var(--terracotta); color: #fff; border-radius: 6px; padding: 3px 8px; font-weight: 700; }
+#exp-bar .task { flex: 1; font: 400 18px var(--serif); color: #fff; }
+#exp-bar small { opacity: .7; }
+#exp-bar .link-btn { color: #fff; }
+#exp-bar #ex-clock { font-variant-numeric: tabular-nums; min-width: 48px; }
+body.exp-on #app { padding-top: 52px; }
+body.exp-on .ctx-fab { opacity: .35; }
+.exp-modal { width: min(860px, 94vw) !important; max-height: 92vh; overflow: auto; text-align: left; }
+.consent p { line-height: 1.5; }
+.q-scroll { max-height: 58vh; overflow-y: auto; padding-right: 8px; width: 100%; }
+.q { padding: 10px 0; border-top: 1px solid var(--divider); }
+.q p { margin: 0 0 8px; }
+.likert { display: flex; gap: 6px; }
+.likert label { flex: 1; }
+.likert input { display: none; }
+.likert span { display: block; text-align: center; padding: 10px 0; border: 1.5px solid var(--divider); border-radius: 8px; font-weight: 600; cursor: pointer; }
+.likert input:checked + span { background: var(--forest); color: #fff; border-color: var(--forest); }
+.likert-ends { display: flex; justify-content: space-between; color: var(--secondary); font-size: 11px; margin-top: 2px; }
+.err { color: var(--danger); font-size: 13px; min-height: 18px; }

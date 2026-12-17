@@ -12,7 +12,7 @@ function connect() {
   ws.onclose = () => { $("#live").textContent = "Reconnecting…"; setTimeout(connect, 1500); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
 }
-const send = (m) => S.ws?.readyState === 1 && S.ws.send(JSON.stringify(m));
+function send(m) { return S.ws?.readyState === 1 && S.ws.send(JSON.stringify(m)); }
 
 function onMessage(m) {
   if (m.type === "staff_login_result") {
@@ -29,6 +29,7 @@ function onMessage(m) {
     render();
   } else if (m.type === "staff_alert") { toast(m.text, true); flash(); }
   else if (m.type === "error") toast(m.text, true);
+  else window.onPhase4Message?.(m);
 }
 
 function show(view) {
@@ -36,6 +37,7 @@ function show(view) {
   $("#v-login").classList.toggle("hidden", !!S.staff);
   $("#v-orders").classList.toggle("hidden", !S.staff || view !== "orders");
   $("#v-menu").classList.toggle("hidden", !S.staff || view !== "menu");
+  ["content", "attention", "study"].forEach((v) => $("#v-" + v).classList.toggle("hidden", !S.staff || view !== v));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
   render();
 }
@@ -57,6 +59,7 @@ function render() {
   $("#nearby").innerHTML = (d.nearby.length ? d.nearby.map((n) => `<div class="mini"><span><b>${esc(n.name)}</b><br><small>${n.masked}${n.rssi != null ? " · " + n.rssi + " dBm" : ""}</small></span>
       <span class="pill">${n.user ? esc(n.user) : "unregistered"}</span></div>`).join("") : `<p class="muted">No phones detected near the table.</p>`);
   renderMenu();
+  window.renderPhase4?.();
 }
 
 function orderHtml(o) {

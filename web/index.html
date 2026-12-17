@@ -29,6 +29,10 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
   <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M21 16V8l-9-5-9 5v8l9 5zM3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
   <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-6 .1A4 4 0 0 0 4 12a4 4 0 0 0 2 6.4A4 4 0 0 0 12 18zM12 5a3 3 0 1 1 6 .1A4 4 0 0 1 20 12a4 4 0 0 1-2 6.4A4 4 0 0 1 12 18z"/></symbol>
 </svg>
 
@@ -48,11 +52,13 @@
   <!-- session bar -->
   <div id="session">
     <div class="sess-left"><b>Table 08</b><span class="slash">/</span><b id="sess-who">Welcome, guest</b></div>
-    <div class="sess-mid" id="sess-status">Camera off</div>
-    <button class="link-btn" data-target id="btn-help">Help / Call staff</button>
+    <div class="sess-mid"><span id="sess-status">Camera off</span><span id="sess-emotion" class="emo-chip hidden"></span></div>
+    <div class="row" style="gap:4px"><button class="link-btn hidden" data-target id="btn-profile">My profile</button>
+    <button class="link-btn" data-target id="btn-help">Help / Call staff</button></div>
   </div>
 
   <div id="warnings"></div>
+  <div id="ctx-content"></div>
 
   <main>
     <!-- ===== S-01 Welcome ===== -->
@@ -130,7 +136,8 @@
             <small class="muted" id="panel-meta">Table 08 · 0 items</small>
             <div id="panel-lines"></div>
             <div class="panel-total"><b>Total</b><b class="price-lg" id="panel-total">EGP 0</b></div>
-            <button class="btn primary wide" data-target data-go="review">Review order</button>
+            <button class="btn primary wide" data-target data-go="review" id="btn-review-panel">Review order</button>
+            <button class="link-btn hidden" data-target id="btn-save-order"><svg><use href="#i-save"/></svg>Save this order for next time</button>
             <small class="muted">Taxes &amp; service included. Payment is handled by staff.</small>
           </div>
           <small class="muted">Ask staff about allergens.</small>
@@ -218,6 +225,8 @@
       <div class="item-photo" id="sheet-photo"></div>
       <div class="item-info">
         <button class="icon-btn close" id="sheet-close" data-target aria-label="Close"><svg><use href="#i-x"/></svg></button>
+        <div class="sheet-tools"><button class="link-btn" data-target id="sheet-fav"><svg><use href="#i-heart"/></svg><span>Favourite</span></button>
+          <button class="link-btn" data-target id="sheet-ar"><svg><use href="#i-cube"/></svg>View in AR</button></div>
         <span class="tagline hidden" id="sheet-badge"></span>
         <h2 class="serif-xl" id="sheet-name"></h2>
         <p class="muted" id="sheet-desc"></p>
@@ -230,6 +239,7 @@
           <div class="stepper"><button data-target id="sheet-minus" aria-label="Less"><svg><use href="#i-minus"/></svg></button><b id="sheet-qty">1</b><button data-target id="sheet-plus" aria-label="More"><svg><use href="#i-plus"/></svg></button></div>
         </div>
         <button class="btn primary wide" id="sheet-add" data-target><svg><use href="#i-plus"/></svg><span id="sheet-add-text">Add to order</span></button>
+        <div id="sheet-cheaper" class="cheaper hidden"></div>
       </div>
     </div>
     <p class="preserved" id="sheet-preserved"></p>
@@ -291,9 +301,51 @@
     </div>
   </div>
 
+  <!-- ===== My profile (customer CRUD) ===== -->
+  <div id="profile" class="scrim hidden">
+    <div class="modal help-modal" style="width:min(760px,94vw)">
+      <button class="icon-btn close" data-close="profile" data-target aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      <h2 class="serif-lg">Your profile</h2>
+      <div class="profile-grid">
+        <div class="panel">
+          <h3>Preferences</h3>
+          <label class="form-field">Name<input id="pf-name" maxlength="30"></label>
+          <label class="form-field">Language<select id="pf-lang"><option value="en">English</option><option value="ar">العربية</option></select></label>
+          <div class="checks"><label><input type="checkbox" id="pf-veg"> Vegetarian</label><label><input type="checkbox" id="pf-child"> Child account</label></div>
+          <button class="btn primary wide" data-target id="pf-save">Save preferences</button>
+          <h3 style="margin-top:18px">Face ID</h3>
+          <p class="muted small" id="pf-face-text">Sign in by looking at the camera. We keep only 128 numbers that describe your face (an encoding), never the photos.</p>
+          <button class="btn outline wide" data-target id="pf-face">Register my face</button>
+          <div class="progress hidden" id="pf-face-bar"><div style="width:0%"></div></div>
+        </div>
+        <div class="panel">
+          <h3>Favourites</h3><div id="pf-favs" class="pf-list"></div>
+          <h3 style="margin-top:18px">Saved orders</h3><div id="pf-saved" class="pf-list"></div>
+          <hr><button class="link-btn danger" data-target id="pf-delete">Delete my account and face data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Gaze calibration (sho-87 method: look at the dots) ===== -->
+  <div id="gaze-calib" class="hidden">
+    <div class="gc-text" id="gc-text"><h2>Eye-tracking calibration</h2><p>Look at each dot until it disappears. Keep your head still and comfortable. It takes about a minute.</p>
+      <div class="row" style="justify-content:center"><button class="btn primary" id="gc-start">Start</button><button class="btn outline" id="gc-cancel">Cancel</button></div></div>
+    <div class="gc-dot hidden" id="gc-dot"></div>
+  </div>
+  <div id="gaze-dot" class="hidden"></div>
+
+  <!-- ===== Experiment mode (facilitator) ===== -->
+  <div id="exp-bar" class="hidden"></div>
+  <div id="exp-modal" class="scrim hidden"><div class="modal help-modal exp-modal" id="exp-modal-body"></div></div>
+
   <!-- context / demo panel -->
   <button id="btn-context" class="ctx-fab" title="Context engine"><svg><use href="#i-brain"/></svg><span id="modules"></span></button>
   <aside id="ctx-panel" class="hidden">
+    <h3>Scenario</h3>
+    <div id="ctx-scenario"></div>
+    <h3>Sensors</h3>
+    <div id="ctx-sensors" class="sensors"></div>
     <h3>Context engine</h3>
     <ul id="ctx-rules"></ul>
     <h3>Demo controls</h3>
@@ -307,6 +359,12 @@
     <label><input type="checkbox" id="demo-person"> Person in front of camera</label>
     <label><input type="checkbox" id="demo-hand"> Hand detected</label>
     <label><input type="checkbox" id="demo-dark"> Low light</label>
+    <label>Emotion <select id="demo-emotion"><option value="">(from camera)</option><option>happy</option><option>neutral</option>
+      <option>sad</option><option>angry</option><option>surprise</option><option>fear</option><option>disgust</option></select></label>
+    <label>Objects on the table <span class="demo-objs"><label><input type="checkbox" value="cup"> cup</label><label><input type="checkbox" value="cell phone"> phone</label><label><input type="checkbox" value="bowl"> bowl</label><label><input type="checkbox" value="menu card"> menu card</label></span></label>
+    <label>Actions ($1) <span class="row" style="flex-wrap:wrap;gap:6px"><button class="link-btn" data-demo-action="skeleton:wave">wave</button><button class="link-btn" data-demo-action="skeleton:clap">clap</button><button class="link-btn" data-demo-action="skeleton:boxing">push</button><button class="link-btn" data-demo-action="object:circle">cup circle</button><button class="link-btn" data-demo-action="object:lift">card lift</button></span></label>
+    <label>Gaze dwell on <select id="demo-gaze"><option value="">—</option></select></label>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"><button class="btn outline" id="btn-calibrate">Calibrate gaze</button><button class="btn outline" id="btn-exp">Experiment mode</button><a class="btn outline" href="ar.html" target="_blank">Web AR</a></div>
   </aside>
 
   <div id="toasts"></div>
@@ -315,5 +373,7 @@
   <div id="conn-lost" class="hidden">Connecting to the hub… start it with <code>python run_all.py</code></div>
 </div>
 <script src="app.js"></script>
+<script src="gaze.js"></script>
+<script src="experiment.js"></script>
 </body>
 </html>

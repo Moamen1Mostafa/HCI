@@ -44,6 +44,33 @@
   .login svg.big { width: 44px; height: 44px; margin-bottom: 18px; color: var(--forest); }
   .err { color: var(--danger); font-size: 13px; min-height: 18px; }
   .notice { margin-top: 20px; display: flex; gap: 16px; align-items: center; }
+  /* Phase IV */
+  .two { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: start; }
+  .content-row td { vertical-align: top; }
+  .content-row.off { opacity: .5; }
+  .kind { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--sage); color: var(--forest); }
+  .kind.offer { background: var(--terra-soft); color: var(--terracotta); }
+  .cond { display: inline-block; font-size: 11px; background: #eef0ea; border-radius: 6px; padding: 2px 6px; margin: 2px 2px 0 0; }
+  .live { font-size: 11px; font-weight: 700; color: #3c8f5b; }
+  form.cf { display: flex; flex-direction: column; gap: 10px; }
+  form.cf .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  form.cf input, form.cf select, form.cf textarea { height: 40px; border: 1px solid var(--divider); border-radius: 8px; padding: 0 10px; font: 14px var(--sans); width: 100%; background: var(--surface); }
+  form.cf textarea { height: 60px; padding: 8px 10px; }
+  form.cf select[multiple] { height: 96px; }
+  form.cf label { font-size: 12px; font-weight: 600; color: var(--secondary); display: flex; flex-direction: column; gap: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips label { flex-direction: row !important; align-items: center; gap: 4px !important; font-weight: 400 !important; color: var(--charcoal) !important; background: #f1f2ec; padding: 4px 8px; border-radius: 6px; }
+  .chips input { width: auto !important; height: auto !important; }
+  .preview { background: var(--sage); border-radius: 10px; padding: 12px; font-size: 13px; }
+  .audit { font-size: 12px; max-height: 260px; overflow: auto; }
+  .heat-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--sage); }
+  .heat-wrap img, .heat-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+  .heat-wrap img { opacity: .6; }
+  .bar { height: 10px; border-radius: 99px; background: var(--forest); }
+  .att td { padding: 8px 12px; }
+  .steps-mini { display: flex; gap: 4px; }
+  .steps-mini span { flex: 1; text-align: center; font-size: 11px; padding: 6px 0; border-radius: 6px; background: var(--disabled); color: var(--secondary); }
+  .steps-mini span.done { background: var(--sage); color: var(--forest); } .steps-mini span.now { background: var(--forest); color: #fff; }
 </style>
 </head>
 <body>
@@ -57,7 +84,8 @@
   <header id="nav">
     <div class="wordmark">OLIVE / TABLE</div>
     <span class="status"><svg><use href="#i-check"/></svg>Staff workspace</span>
-    <nav class="tabs"><button class="tab active" data-view="orders">Orders</button><button class="tab" data-view="menu">Menu management</button></nav>
+    <nav class="tabs"><button class="tab active" data-view="orders">Orders</button><button class="tab" data-view="menu">Menu management</button>
+      <button class="tab" data-view="content">Context content</button><button class="tab" data-view="attention">Attention</button><button class="tab" data-view="study">Scenario &amp; study</button></nav>
     <button class="btn outline" id="signout">Sign out</button>
   </header>
   <div id="session"><div class="sess-left"><b id="who">Authorized staff only</b></div><div class="sess-mid" id="live">Connecting…</div><div></div></div>
@@ -103,8 +131,72 @@
     <div class="panel" style="padding:8px 18px"><table><thead><tr><th>Dish</th><th>Category</th><th style="width:140px">Price (EGP)</th><th>Availability</th><th>Actions</th></tr></thead><tbody id="dishes"></tbody></table></div>
     <div id="menu-notice"></div>
   </section>
+  <!-- Phase IV: Context content CRUD -->
+  <section class="staff-wrap hidden" id="v-content">
+    <div class="menu-intro"><div><h1>The right thing, at the right moment.</h1>
+      <p class="lead">Content that appears on the tablet when its context matches — time, guest, emotion, gaze, objects on the table, scenario stage.</p></div>
+      <button class="btn primary" id="cc-new">New content</button></div>
+    <div class="two">
+      <div class="panel" style="padding:8px 18px"><table><thead><tr><th>Content</th><th>Shown when</th><th>Priority</th><th>Active</th><th></th></tr></thead><tbody id="cc-list"></tbody></table></div>
+      <div>
+        <form class="panel cf" id="cc-form">
+          <h2 id="cc-form-title">New content</h2>
+          <label>Title<input id="cf-title" maxlength="80" required></label>
+          <label>Text<textarea id="cf-body" maxlength="300"></textarea></label>
+          <div class="grid2"><label>Kind<select id="cf-kind"><option value="banner">Banner</option><option value="offer">Offer (add-to-order button)</option>
+            <option value="recommendation">Recommendation (highlights dishes)</option><option value="tip">Help tip</option><option value="ar">AR suggestion</option></select></label>
+            <label>Priority (-100…100)<input id="cf-priority" type="number" value="10" min="-100" max="100"></label></div>
+          <label>Dishes (Ctrl-click for several)<select id="cf-items" multiple></select></label>
+          <div class="grid2"><label>AR model<select id="cf-ar"><option value="">(dish default)</option><option>burger</option><option>juice</option><option>fries</option><option>icecream</option><option>cake</option><option>coffee</option><option>bowl</option><option>salad</option><option>chicken</option><option>pancakes</option></select></label>
+            <label>Active<select id="cf-active"><option value="1">Active</option><option value="0">Paused</option></select></label></div>
+          <div class="grid2"><label>From (optional)<input id="cf-start" type="date"></label><label>Until (optional)<input id="cf-end" type="date"></label></div>
+          <b class="small">Show when… (leave empty = any)</b>
+          <label>Meal period<span class="chips" id="cf-meal"></span></label>
+          <label>Emotion (our CNN)<span class="chips" id="cf-emotion"></span></label>
+          <div class="grid2"><label>Age group<select id="cf-age"><option value="">any</option><option value="adult">adult</option><option value="child">child</option></select></label>
+            <label>Diet<select id="cf-diet"><option value="">any</option><option value="vegetarian">vegetarian</option></select></label></div>
+          <div class="grid2"><label>Signed in<select id="cf-ident"><option value="">any</option><option value="true">recognised guest</option><option value="false">anonymous guest</option></select></label>
+            <label>Inside (beacon)<select id="cf-beacon"><option value="">any</option><option value="true">yes</option><option value="false">no</option></select></label></div>
+          <label>Specific customers<select id="cf-users" multiple></select></label>
+          <label>Guest looked at (gaze)<select id="cf-gaze" multiple></select></label>
+          <label>Objects on the table (YOLO)<span class="chips" id="cf-objects"></span></label>
+          <label>Scenario stage<span class="chips" id="cf-stage"></span></label>
+          <label>Weekday<span class="chips" id="cf-weekday"></span></label>
+          <label>Action ($1)<span class="chips" id="cf-action"></span></label>
+          <div class="preview" id="cf-preview">Who will see this…</div>
+          <div class="err" id="cf-err"></div>
+          <div class="row"><button class="btn primary grow" type="submit" id="cf-save">Create</button><button class="btn outline" type="button" id="cf-cancel">Clear</button></div>
+        </form>
+        <div class="panel" style="margin-top:16px"><h2>Audit log</h2><div class="audit" id="cc-audit"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Phase IV: gaze attention heatmap -->
+  <section class="staff-wrap hidden" id="v-attention">
+    <div class="menu-intro"><div><h1>Where guests look.</h1>
+      <p class="lead">Gaze heatmap from the tablet's eye tracking (our calibrated model) and attention per dish. Dishes with more attention move up the menu.</p></div>
+      <div class="row"><button class="btn outline" id="att-reset">Reset attention</button></div></div>
+    <div class="two">
+      <div class="panel"><h2>Gaze heatmap · live</h2><div class="heat-wrap"><img id="heat-bg" src="img/menu_screenshot.png" alt="Menu screen" onerror="this.style.display='none'"><canvas id="heat"></canvas></div>
+        <small class="muted" id="heat-meta"></small></div>
+      <div class="panel"><h2>Attention per dish</h2><table class="att"><tbody id="att-list"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- Phase IV: scenario + experiments -->
+  <section class="staff-wrap hidden" id="v-study">
+    <div class="menu-intro"><div><h1>The table's story.</h1><p class="lead">Context-aware scenario at Table 08, and the progress of the user study.</p></div></div>
+    <div class="panel"><h2>Scenario now</h2><div id="sc-now"></div></div>
+    <div class="two" style="margin-top:20px">
+      <div class="panel"><h2>Scenario log</h2><table><thead><tr><th>Time</th><th>Stage</th><th>Caused by</th><th>Session</th></tr></thead><tbody id="sc-log"></tbody></table></div>
+      <div class="panel"><h2>User study</h2><p class="muted small">Run sessions from the tablet: Context panel → Experiment mode. Export with <code>python -m tools.export_experiments</code>, analyse with <code>python -m analysis.analyze_experiments</code>.</p>
+        <table><thead><tr><th>Participant</th><th>Order</th><th>Trials</th><th>Questionnaires</th></tr></thead><tbody id="ex-list"></tbody></table></div>
+    </div>
+  </section>
   <div id="toasts"></div>
 </div>
 <script src="staff.js"></script>
+<script src="staff_phase4.js"></script>
 </body>
 </html>

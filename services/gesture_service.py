@@ -30,6 +30,7 @@ import time
 import cv2
 import numpy as np
 
+from common.frames import FrameSource
 from common.protocol import HubClient, load_config
 from services.gesture_recognizer import ACTIONS, GestureRecognizer
 from services.tracker import HAND_CONNECTIONS, POSE_CONNECTIONS, SkeletonTracker
@@ -222,10 +223,10 @@ class GestureService:
 
     # ---------------------------------------------------------------- main loop
     def run(self):
-        cap = cv2.VideoCapture(self.cfg["gesture"]["camera_index"] if self.args.camera is None else self.args.camera)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.g["frame_width"])
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.g["frame_height"])
-        if not cap.isOpened():
+        # Phase IV: frames come from the shared camera server when it runs
+        # (several services need the webcam), otherwise straight from the camera.
+        cap = FrameSource(camera=self.args.camera, name="gesture")
+        if not cap.opened():
             raise SystemExit("Camera not found. Try --camera 1")
         print("[gesture] running. Press Q in the preview window to quit.")
         try:

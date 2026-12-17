@@ -14,6 +14,11 @@ content to show, and pushes updates to every connected screen.
     gesture_service ──TCP──┐                    ┌──WS──► tablet (index.html)
                            ├──► hub ── SQLite   ├──WS──► staff (staff.html)
     bluetooth_service ─TCP─┘                    └──WS──► phone (game.html)
+
+Phase IV adds more TCP modules (face, emotion, gaze, objects, actions) and a
+fourth socket:
+  * TCP  :5000  - Unity AR app (C# TcpClient, like the Lab 4 CSharpClient)
+                  receives {"type":"ar_show","item_id":...,"model":...} lines.
 """
 import functools
 import http.server
@@ -26,6 +31,8 @@ import time
 from common.protocol import ROOT, LineReader, encode, load_config
 from hub import context_engine
 from hub.db import DB
+from hub.hub_phase4 import Phase4Mixin
+from hub.scenario import Scenario
 from hub.websocket import WebSocketServer
 
 TABLE = "08"
@@ -47,7 +54,7 @@ def mask(mac):
     return "••:••:••:" + mac[-8:]
 
 
-class Hub:
+class Hub(Phase4Mixin):
     def __init__(self):
         self.cfg = load_config()
         self.db = DB()
@@ -61,12 +68,30 @@ class Hub:
         self.user_missed_scans = 0
         self.guest_forced = False  # "Continue as guest" pressed although a phone is near
         self.nearby = []           # last Bluetooth scan
-        self.env = {"person": False, "hand": False, "in_restaurant": False, "brightness": None, "hand_size": None}
+        self.env = {"person": False, "hand": False, "in_restaurant": False, "brightness": None, "hand_size": None,
+                    # Phase IV sensing
+                    "face": None, "emotion": None, "emotion_conf": 0, "emotion_since": None,
+                    "gaze_on": False, "gaze_item": None, "gaze_item_t": 0, "gaze_interest": {},
+                    "objects": {}, "action": None, "action_t": 0, "last_ui": time.time(),
+                    "viewing_item": None, "input_mode": "touch", "ar_item": None, "user_source": None}
         self.last_presence_msg = 0
         self.last_someone = time.time()
         self.hour_override = None
         self.context = None
         self.ip = lan_ip()
+        # Phase IV
+        self.scenario = Scenario(self.db)
+        self.contents = self.db.contents()
+        self.module_socks = {}     # module name -> socket (hub can send commands, e.g. face enrolment)
+        self.module_lock = threading.Lock()
+        self.ar_clients = []       # Unity apps connected on the AR port
+        self.ar_last = None
+        self.face_user_label = None
+        self.face_seen = 0
+        self.exp = None            # running experiment trial
+        self.gaze_file = None      # open CSV for the current session/trial (x, y like labs/data-6.csv)
+        self.screen_px = (1920, 1080)
+        self.gaze_recent = []      # last gaze points for the staff heatmap
 
     # ================================================================ helpers
     def customers(self):
@@ -86,7 +111,11 @@ class Hub:
 
     def recompute(self, force=False):
         with self.lock:
-            ctx = context_engine.compute(self.menu, self.active_user(), self.env, self.cfg, hour_override=self.hour_override)
+            ctx = context_engine.compute(self.menu, self.active_user(), self.env, self.cfg, hour_override=self.hour_override,
+                                         contents=self.contents, attention=self.db.attention(),
+                                         scenario_stage=self.scenario.stage)
+            ctx["scenario"] = self.scenario.state()
+            ctx["experiment"] = {k: self.exp[k] for k in ("pid", "condition", "task_id")} if self.exp else None
             ctx["modules"] = {m: (time.time() - t) < 12 for m, t in self.modules.items()}
             ctx["hour_overridden"] = self.hour_override is not None
             ctx["table"] = TABLE
@@ -96,6 +125,7 @@ class Hub:
             self.context = ctx
         if changed:
             self.broadcast({"type": "context", "context": ctx})
+            self.push_ar(ctx["adaptive"].get("ar_item"))
 
     def push_staff(self):
         if not self.staff_clients():
@@ -103,7 +133,16 @@ class Hub:
         self.broadcast({"type": "staff_data", "orders": self.db.orders(include_closed=True, limit=40),
                         "assists": self.db.assists(), "stats": self.db.stats(), "menu": self.menu,
                         "redemptions": self.db.redemptions(), "nearby": self.nearby_public(),
-                        "table_user": self.user["name"] if self.user else None}, to=self.staff_clients())
+                        "table_user": self.user["name"] if self.user else None,
+                        # Phase IV
+                        "contents": self.contents, "audit": self.db.audit_log(25),
+                        "users": [{"id": u["id"], "name": u["name"], "age_group": u["age_group"], "diet": u["diet"],
+                                   "language": u["language"], "face": bool(u.get("face_enrolled"))} for u in self.db.all_users()],
+                        "attention": self.db.attention(), "gaze_points": self.gaze_recent[-4000:],
+                        "screen_px": self.screen_px, "scenario": self.scenario.state(),
+                        "scenario_log": self.db.scenario_log(limit=30),
+                        "matched": [c["id"] for c in (self.context or {}).get("content", [])],
+                        "experiments": self.db.exp_participants()}, to=self.staff_clients())
 
     def nearby_public(self):
         known = self.db.users_by_mac()
@@ -132,6 +171,8 @@ class Hub:
                             break
                         if msg.get("type") == "hello":
                             name = msg.get("module", "unknown")
+                            with hub.module_lock:
+                                hub.module_socks[name] = self.request
                             print(f"[hub] module connected: {name}")
                             self.request.sendall(encode({"type": "welcome", "hub": "olive-table"}))
                         hub.modules[name] = time.time()
@@ -140,6 +181,9 @@ class Hub:
                     pass
                 print(f"[hub] module disconnected: {name}")
                 hub.modules.pop(name, None)
+                with hub.module_lock:
+                    if hub.module_socks.get(name) is self.request:
+                        hub.module_socks.pop(name, None)
                 hub.recompute()
 
         class Server(socketserver.ThreadingTCPServer):
@@ -163,6 +207,8 @@ class Hub:
                     changed = True
             if self.env["person"] or self.env["hand"]:
                 self.last_someone = time.time()
+                if self.scenario.on_presence(True):
+                    changed = True
             if changed:
                 self.recompute()
         elif t in ("cursor", "click", "gesture", "palm"):
@@ -171,6 +217,8 @@ class Hub:
                 print(f"[hub] gesture: {msg.get('name')} ({msg.get('score', 0):.2f})")
         elif t == "bt_scan":
             self.on_bt_scan(msg.get("devices", []))
+        else:
+            self.on_phase4_module(name, msg)
 
     # ================================================================ Bluetooth
     def on_bt_scan(self, devices):
@@ -190,10 +238,12 @@ class Hub:
                 print(f"[hub] user identified by Bluetooth: {found['name']} ({found['id']})")
                 self.guest_forced = False
                 self.broadcast({"type": "toast", "text": f"Welcome back, {found['name']}. We found your phone.", "kind": "ok"})
+                self.env["user_source"] = "bluetooth"
+                self.scenario.on_identified(found, "bluetooth")
             self.user, self.user_missed_scans = found, 0
         elif self.user:
             self.user_missed_scans += 1
-            if self.user_missed_scans >= self.cfg["bluetooth"]["user_lost_after_scans"]:
+            if self.user_missed_scans >= self.cfg["bluetooth"]["user_lost_after_scans"] and self.env["user_source"] != "face":
                 print(f"[hub] {self.user['name']}'s phone is no longer near the table")
                 self.user = None
         self.broadcast({"type": "bt_devices", "devices": self.nearby_public()})
@@ -205,7 +255,8 @@ class Hub:
         client.role = "customer"
         self.clients.add(client)
         client.send_json({"type": "init", "menu": self.menu, "rewards": self.db.rewards(),
-                          "server_ip": self.ip, "http_port": self.cfg["hub"]["http_port"]})
+                          "server_ip": self.ip, "http_port": self.cfg["hub"]["http_port"],
+                          "users": [{"id": u["id"], "name": u["name"]} for u in self.db.all_users()]})
         client.send_json({"type": "bt_devices", "devices": self.nearby_public()})
         self.recompute(force=True)
 
@@ -230,6 +281,9 @@ class Hub:
                                     msg.get("input_mode", "touch"), TABLE)
         print(f"[hub] order {order['ref']} EGP {order['total']} by {order['user_name']} ({order['input_mode']})")
         client.send_json({"type": "order_result", "ok": True, "order": order})
+        if not order.get("duplicate"):
+            self.scenario.on_order(order["ref"])
+            self.recompute()
         self.push_staff()
 
     def ui_redeem(self, client, msg):
@@ -266,6 +320,7 @@ class Hub:
 
     def ui_end_session(self, client, msg):
         self.guest_forced = bool(self.user)  # the phone may still be near: don't re-sign-in instantly
+        self.scenario.on_absence_reset()
         self.broadcast({"type": "reset_session"})
         self.recompute(force=True)
 
@@ -294,6 +349,7 @@ class Hub:
         else:
             self.db.use_game(s["token"])
             res = {"ok": True, "game": s["game"]}
+            self.scenario.on_game(s["game"])
             self.broadcast({"type": "game_connected", "token": s["token"]})
         client.send_json(dict(res, type="game_join_result"))
 
@@ -305,6 +361,9 @@ class Hub:
     def ui_demo_set_user(self, client, msg):
         self.user = self.db.user(msg.get("user_id")) if msg.get("user_id") else None
         self.guest_forced = False
+        self.env["user_source"] = "demo" if self.user else None
+        if self.user:
+            self.scenario.on_identified(self.user, "demo")
         self.recompute()
 
     def ui_demo_set_beacon(self, client, msg):
@@ -341,8 +400,8 @@ class Hub:
         if t == "staff_set_status":
             order, posted = self.db.set_status(int(msg["order_id"]), msg["status"], who, staff["role"])
             self.broadcast({"type": "order_status", "ref": order["ref"], "status": order["status"], "points_posted": posted})
-            if posted:
-                self.recompute()
+            self.scenario.on_status(order["status"], order["ref"])
+            self.recompute()
         elif t == "staff_set_available":
             self.db.set_available(msg["item_id"], msg["available"], who)
             self.reload_menu()
@@ -351,6 +410,8 @@ class Hub:
             self.reload_menu()
         elif t == "staff_resolve_assist":
             self.db.resolve_assist(int(msg["id"]), who)
+        else:
+            self.on_phase4_staff(client, t, msg, staff)
         self.push_staff()
 
     def reload_menu(self):
@@ -365,10 +426,16 @@ class Hub:
             if self.last_presence_msg and time.time() - self.last_presence_msg > 3 and (self.env["person"] or self.env["hand"]):
                 self.env["person"] = self.env["hand"] = False  # gesture service stopped
                 self.recompute()
-            if "gesture" in self.modules and not (self.env["person"] or self.env["hand"]):
-                if time.time() - self.last_someone > self.cfg["context"]["absence_reset_s"]:
+            if self.env.get("face"):
+                self.last_someone = time.time()  # a face looking at the tablet also counts as presence
+            if ("gesture" in self.modules or "face" in self.modules) and not (self.env["person"] or self.env["hand"] or self.env.get("face")):
+                if time.time() - self.last_someone > self.cfg["context"]["absence_reset_s"] and not self.exp:
                     self.last_someone = time.time()
                     self.guest_forced = False
+                    if self.env["user_source"] == "face":
+                        self.user, self.env["user_source"], self.face_user_label = None, None, None
+                    self.scenario.on_absence_reset()
+                    self.close_gaze_file()
                     self.broadcast({"type": "reset_session"})  # shared device: clear for the next customer
             self.recompute()
 
@@ -382,6 +449,7 @@ class Hub:
 
     def run(self):
         threading.Thread(target=self.module_server, daemon=True).start()
+        threading.Thread(target=self.ar_server, daemon=True).start()
         threading.Thread(target=self.http_server, daemon=True).start()
         threading.Thread(target=self.watchdog, daemon=True).start()
         WebSocketServer("0.0.0.0", self.cfg["hub"]["websocket_port"],

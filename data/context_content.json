@@ -1,0 +1,77 @@
+{
+  "_comment": "Seed rows for the context_content table. Staff manage these live in staff.html -> Context content. Conditions that are left out always match. Keys: meal_period, emotion, user_ids, age_group, diet, language, identified, gaze_interest, presence, beacon, weekday (0=Mon..6=Sun), objects_present, objects_absent, scenario_stage, action.",
+  "content": [
+    {
+      "title": "Slow morning? Shakshuka and a Turkish coffee.",
+      "body": "Our breakfast pairing, served until 11:00.",
+      "kind": "offer", "item_ids": ["b2", "d4"], "priority": 20,
+      "conditions": {"meal_period": ["breakfast"]}
+    },
+    {
+      "title": "Something sweet to celebrate?",
+      "body": "You look happy - a chocolate sundae or warm Om Ali goes well with that.",
+      "kind": "recommendation", "item_ids": ["ds2", "ds1"], "priority": 40,
+      "conditions": {"emotion": ["happy"]}
+    },
+    {
+      "title": "Need a hand?",
+      "body": "Staff can take your order at the table, or switch to touch - it always works.",
+      "kind": "tip", "priority": 60,
+      "conditions": {"emotion": ["angry", "sad", "fear", "disgust"]}
+    },
+    {
+      "title": "Lighter on the wallet",
+      "body": "Good value dishes that people love just as much.",
+      "kind": "recommendation", "item_ids": ["m4", "n2", "d3"], "priority": 50,
+      "conditions": {"emotion": ["surprise"]}
+    },
+    {
+      "title": "Kids eat happy",
+      "body": "Mini burger meal + a game on the phone while you wait.",
+      "kind": "offer", "item_ids": ["k1"], "priority": 30,
+      "conditions": {"age_group": "child"}
+    },
+    {
+      "title": "Another drink?",
+      "body": "We noticed a cup on the table - a refill of fresh juice or lemonade?",
+      "kind": "recommendation", "item_ids": ["d1", "d3"], "priority": 25,
+      "conditions": {"objects_present": ["cup"], "scenario_stage": ["served", "eating", "completed"]}
+    },
+    {
+      "title": "Play while you wait",
+      "body": "Your phone is on the table - scan the QR code on the Games screen for Table Trivia.",
+      "kind": "banner", "priority": 15,
+      "conditions": {"objects_present": ["cell phone"], "beacon": true, "scenario_stage": ["ordered", "preparing"]}
+    },
+    {
+      "title": "See the House burger in 3D",
+      "body": "Point the camera at the table card to see it in AR before you order.",
+      "kind": "ar", "item_ids": ["m1"], "ar_model": "burger", "priority": 35,
+      "conditions": {"gaze_interest": ["m1", "n1", "k1"]}
+    },
+    {
+      "title": "New: Garden fattoush",
+      "body": "Crisp, fresh and fully vegetarian.",
+      "kind": "recommendation", "item_ids": ["m2"], "priority": 20,
+      "conditions": {"diet": "vegetarian", "meal_period": ["lunch", "dinner"]}
+    },
+    {
+      "title": "Weekend family table",
+      "body": "Fridays and Saturdays: a dessert on us with two mains (ask staff).",
+      "kind": "banner", "priority": 10,
+      "conditions": {"weekday": [4, 5]}
+    },
+    {
+      "title": "Welcome back - your usual?",
+      "body": "We recognised you. Your favourites are on top of the menu.",
+      "kind": "banner", "priority": 12,
+      "conditions": {"identified": true, "scenario_stage": ["greeted", "browsing"]}
+    },
+    {
+      "title": "Waved for us? A waiter is on the way.",
+      "body": "We saw your wave. Staff have been notified.",
+      "kind": "banner", "priority": 70,
+      "conditions": {"action": ["wave"]}
+    }
+  ]
+}

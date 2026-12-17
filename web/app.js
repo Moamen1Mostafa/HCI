@@ -3,6 +3,9 @@
  * Hub → tablet: init, context, menu, bt_devices, cursor, click, gesture, palm,
  *               order_result, order_status, redeem_result, game_session,
  *               game_connected, registered, toast, error, reset_session
+ * Phase IV:     emotion, face, gaze, objects, action, ar_status, profile,
+ *               face_enroll_*, gaze_calib_*, exp_*  (gaze.js / experiment.js
+ *               receive every message as a "hub" window event)
  */
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -14,21 +17,22 @@ const S = {
   cart: new Map(), cat: null, showAll: false, sheetItem: null, sheetQty: 1,
   orderKey: null, sending: false, lastOrder: null, devices: [], regMac: null, redeemId: null,
   game: null, gameTimer: null, lastCursor: 0, hoverEl: null, trail: [],
+  users: [], profile: null, lastAction: null,
 };
 
 // ================================================================ socket
 function connect() {
   const ws = new WebSocket(`ws://${location.hostname || "localhost"}:8765`);
   S.ws = ws;
-  ws.onopen = () => $("#conn-lost").classList.add("hidden");
   ws.onclose = () => { $("#conn-lost").classList.remove("hidden"); setTimeout(connect, 1500); };
-  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onopen = () => { $("#conn-lost").classList.add("hidden"); send({ type: "screen_size", w: innerWidth, h: innerHeight }); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); onMessage(m); window.dispatchEvent(new CustomEvent("hub", { detail: m })); };
 }
-const send = (m) => S.ws && S.ws.readyState === 1 && S.ws.send(JSON.stringify(m));
+function send(m) { return S.ws && S.ws.readyState === 1 && S.ws.send(JSON.stringify(m)); } // a function (not const) so experiment.js can wrap it
 
 function onMessage(m) {
   switch (m.type) {
-    case "init": S.menu = m.menu; S.rewards = m.rewards; render(); break;
+    case "init": S.menu = m.menu; S.rewards = m.rewards; S.users = m.users || []; fillDemoLists(); render(); break;
     case "menu": S.menu = m.menu; dropUnavailable(); render(); break;
     case "context": onContext(m.context); break;
     case "bt_devices": S.devices = m.devices; renderDevices(); break;
@@ -45,6 +49,12 @@ function onMessage(m) {
     case "toast": toast(m.text, "", null, m.kind === "warn" ? "warn" : ""); break;
     case "error": if (m.for === "place_order") { S.sending = false; render(); } toast(m.text, "", null, "warn"); break;
     case "reset_session": resetSession(); break;
+    // ---- Phase IV ----
+    case "action": onAction(m); break;
+    case "profile": S.profile = m; renderProfile(); break;
+    case "face_enroll_progress": faceProgress(m); break;
+    case "face_enroll_result": faceProgress({ n: m.ok ? 1 : 0, of: 1, text: m.text }); toast(m.ok ? "Face registered" : "Face registration failed", m.text || "", null, m.ok ? "" : "warn"); if (m.ok) send({ type: "profile" }); break;
+    case "ar_status": if (m.unity) toast(`Showing ${m.payload.name} in AR`, "Point the AR camera at the table card.", null, "plain"); break;
   }
 }
 
@@ -66,8 +76,9 @@ const photo = (i, big) => {
 function onContext(ctx) {
   const prev = S.ctx;
   S.ctx = ctx;
-  if (prev && prev.user?.id !== ctx.user?.id) S.cat = null;
+  if (prev && prev.user?.id !== ctx.user?.id) { S.cat = null; S.profile = null; }
   render();
+  if (S.sheetItem) renderCheaper();
 }
 
 // ================================================================ navigation
@@ -76,23 +87,26 @@ function go(screen) {
   $$(".screen").forEach((el) => el.classList.toggle("active", el.id === "s-" + screen));
   if (screen === "review") S.orderKey = S.orderKey || newKey();
   ["sheet", "redeem"].forEach(closeModal);
+  send({ type: "screen", screen });
   render();
   $(`#s-${screen}`).scrollTop = 0;
 }
 function back() {
-  for (const id of ["sheet", "redeem", "signin", "help"]) if (!$("#" + id).classList.contains("hidden")) return closeModal(id);
+  for (const id of ["sheet", "redeem", "signin", "help", "profile"]) if (!$("#" + id).classList.contains("hidden")) return closeModal(id);
   const parent = { menu: "home", review: "menu", success: "home", rewards: "home", games: "home", home: "welcome" };
   go(parent[S.screen] || "home");
 }
 const openModal = (id) => $("#" + id).classList.remove("hidden");
-function closeModal(id) { $("#" + id).classList.add("hidden"); if (id === "sheet") S.sheetItem = null; }
+function closeModal(id) { $("#" + id).classList.add("hidden"); if (id === "sheet") { S.sheetItem = null; send({ type: "viewing", item_id: null }); } }
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
 // ================================================================ render
 function render() {
   if (!S.menu || !S.ctx) return;
   const c = S.ctx, u = c.user;
-  document.body.className = [`theme-${c.theme}`, c.large_targets && "large-targets", S.screen === "welcome" && "welcome", handOn() && "hand-mode"].filter(Boolean).join(" ");
+  const ad = c.adaptive || {};
+  document.body.className = [`theme-${c.theme}`, c.large_targets && "large-targets", S.screen === "welcome" && "welcome", handOn() && "hand-mode",
+    ad.simplify && "simplify", window.EXP?.active && "exp-on"].filter(Boolean).join(" ");
 
   // nav + session bar
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.go === S.screen || (t.dataset.go === "menu" && ["menu", "review"].includes(S.screen))));
@@ -100,11 +114,16 @@ function render() {
   if (S.hoverEl && !document.body.contains(S.hoverEl)) { S.hoverEl = null; $("#pointer-title").textContent = "Pointing at nothing yet"; }
   $("#sess-who").textContent = u ? `${u.name} · ${u.points} points` : "Welcome, guest";
   $("#sess-status").textContent = cameraOn() ? (handOn() ? "Camera on · Hand control" : "Camera on · Touch") : "Camera off";
-  $("#warnings").innerHTML = (c.warnings || []).map((w) => `<div class="warning"><svg><use href="#i-alert"/></svg>${esc(w.text)}</div>`).join("");
+  $("#warnings").innerHTML = (c.warnings || []).map((w) => `<div class="warning"><svg><use href="#i-alert"/></svg>${esc(w.text)}</div>`).join("") + adaptiveHtml(c);
+  $("#btn-profile").classList.toggle("hidden", !u);
+  $("#btn-save-order").classList.toggle("hidden", !u || !S.cart.size);
+  const emo = c.emotion;
+  $("#sess-emotion").classList.toggle("hidden", !emo);
+  if (emo) $("#sess-emotion").textContent = `${EMOJI[emo] || "🙂"} ${emo}`;
   $("#modules").innerHTML = `Context` + [["gesture", "Camera"], ["bluetooth", "Bluetooth"]].map(([m, n]) =>
     `<i class="dot ${c.modules?.[m] || c.modules?.[m + "-sim"] ? "ok" : ""}"></i>${n}`).join("") + `<i class="dot ${c.games_unlocked ? "ok" : ""}"></i>Beacon`;
 
-  renderWelcome(); renderHome();
+  renderWelcome(); renderHome(); renderContent();
   if (S.screen === "menu") renderMenu();
   if (S.screen === "review") renderReview();
   if (S.screen === "rewards") renderRewards();
@@ -161,8 +180,11 @@ function renderMenu() {
     : `<button class="btn outline" data-target data-action="hand">Touch <svg><use href="#i-tick"/></svg> / Hand control</button>`;
   $("#cat-rail").innerHTML = cats.map((id) => `<button class="cat ${id === S.cat ? "current" : ""}" data-target data-cat="${id}" data-label="${esc(catName(catInfo(id)))}">${esc(catName(catInfo(id)))}</button>`).join("");
 
-  const items = S.cat === "foryou" ? c.favorites.map(itemById).filter(Boolean)
-    : S.menu.items.filter((i) => i.cat === S.cat && (S.showAll || c.visible_items.includes(i.id)));
+  const rank = c.adaptive?.attention_rank || {};
+  const items = (S.cat === "foryou" ? c.favorites.map(itemById).filter(Boolean)
+    : S.menu.items.filter((i) => i.cat === S.cat && (S.showAll || c.visible_items.includes(i.id))))
+    // gaze attention: dishes people look at most move up (stable for the rest)
+    .map((i, n) => [i, n]).sort((a, b) => (rank[a[0].id] ?? 999) - (rank[b[0].id] ?? 999) || a[1] - b[1]).map((x) => x[0]);
   $("#featured").innerHTML = S.cat === cats[0] && c.featured.length && S.cat !== "foryou"
     ? c.featured.map((id) => itemById(id)).filter(Boolean).map((i) => `<span class="status"><svg><use href="#i-check"/></svg>${c.user ? "Recommended for you" : "Popular this " + (c.meal_period === "late" ? "evening" : c.meal_period)}: ${esc(i.name)}</span>`).join("") : "";
   $("#grid").innerHTML = items.map(cardHtml).join("") || `<div class="empty">Nothing here right now.</div>`;
@@ -178,11 +200,14 @@ function cardHtml(i) {
     : notNow ? `<button class="btn disabled" disabled>${why.startsWith("Not served") ? "Not served now" : why}</button>`
     : `<button class="btn outline" data-target data-add="${i.id}" data-label="Add ${esc(i.name)}"><svg><use href="#i-plus"/></svg>Add</button>`;
   const tags = (c.favorites.includes(i.id) ? `<span class="fav">♥ favourite</span>` : "") + (i.tags.includes("vegetarian") ? `<span class="tag">vegetarian</span>` : "") + (i.tags.includes("spicy") ? `<span class="tag">spicy</span>` : "");
-  return `<div class="card ${notNow ? "off" : ""}">
+  const rec = (c.content || []).some((x) => ["recommendation", "offer"].includes(x.kind) && x.item_ids.includes(i.id));
+  const gazed = c.adaptive?.gaze_item === i.id;
+  return `<div class="card ${notNow ? "off" : ""} ${rec ? "rec" : ""} ${gazed ? "gazed" : ""}" data-item="${i.id}">${rec ? `<span class="rec-chip">Recommended now</span>` : ""}
     <button class="photo" data-target data-open="${i.id}" data-label="${esc(i.name)}">${photo(i)}${badge}</button>
     <h3>${esc(i.name)}</h3>
     <p>${tags ? tags + "<br>" : ""}${esc(i.desc)}</p>
-    <div class="foot"><span class="price">${money(i.price)}</span>${btn}</div></div>`;
+    <div class="foot"><span class="price">${money(i.price)}</span>${btn}</div>
+    ${gazed ? `<div class="gaze-chip"><svg><use href="#i-eye"/></svg><span>Caught your eye?</span><button class="link-btn" data-target data-open="${i.id}">Details</button><button class="link-btn" data-target data-content-ar="${i.id}">AR</button></div>` : ""}</div>`;
 }
 
 function renderOrderPanel() {
@@ -317,7 +342,19 @@ function renderCtxPanel() {
   $("#ctx-rules").innerHTML = c.rules_fired.map((r) => `<li>${esc(r)}</li>`).join("");
   if (document.activeElement !== $("#demo-hour")) $("#demo-hour").value = c.hour;
   $("#demo-hour-v").textContent = `${String(c.hour).padStart(2, "0")}:00${c.hour_overridden ? " (demo)" : ""}`;
-  $("#demo-user").value = c.user && ["U001", "U002", "U003"].includes(c.user.id) ? c.user.id : "";
+  $("#demo-user").value = c.user ? c.user.id : "";
+  const sc = c.scenario;
+  if (sc) {
+    const idx = sc.steps.indexOf(sc.stage);
+    $("#ctx-scenario").innerHTML = `<div class="steps-mini">${sc.steps.map((st, i) => `<span class="${i < idx ? "done" : i === idx ? "now" : ""}" title="${st}">${i + 1}</span>`).join("")}</div>
+      <b>${esc(sc.label)}</b> <small class="muted">· ${sc.for_s}s${sc.session ? " · " + sc.session : ""}</small>
+      <ol class="hist-mini">${sc.history.slice().reverse().slice(0, 5).map((h) => `<li>${new Date(h.t * 1000).toLocaleTimeString()} · ${esc(h.label)} <small>(${esc(h.event)}${h.detail ? ": " + esc(h.detail) : ""})</small></li>`).join("")}</ol>`;
+  }
+  const mods = c.modules || {}, on = (m) => mods[m] ? "ok" : "";
+  $("#ctx-sensors").innerHTML = [["gesture", "Hands"], ["face", "Face ID"], ["emotion", "Emotion"], ["gaze", "Gaze"], ["objects", "YOLO"], ["actions", "$1 actions"], ["bluetooth", "Bluetooth"]]
+    .map(([m, n]) => `<span><i class="dot ${on(m) || (m === "bluetooth" && mods["bluetooth-sim"] ? "ok" : "")}"></i>${n}</span>`).join("")
+    + `<span><i class="dot ${c.emotion ? "ok" : ""}"></i>${c.emotion ? EMOJI[c.emotion] + " " + c.emotion : "no emotion"}</span>`
+    + `<span><i class="dot ${Object.keys(c.objects || {}).length ? "ok" : ""}"></i>${Object.keys(c.objects || {}).join(", ") || "no objects"}</span>`;
   $("#demo-beacon").checked = c.games_unlocked;
   $("#demo-person").checked = c.person_present;
   $("#demo-hand").checked = c.hand_present;
@@ -391,7 +428,20 @@ function openSheet(id) {
   $("#sheet-add").disabled = blocked;
   $("#sheet-preserved").textContent = cartCount() ? `Your order is preserved · ${cartCount()} items · ${money(cartTotal())}` : "";
   updateSheet(blocked ? (i.available === false ? "Not available today" : "Not served at this time") : null);
+  const fav = S.ctx.user && (S.ctx.favorites.includes(i.id) || S.profile?.user?.favorites?.includes(i.id));
+  $("#sheet-fav").classList.toggle("hidden", !S.ctx.user);
+  $("#sheet-fav span").textContent = fav ? "In favourites" : "Favourite";
+  $("#sheet-fav").classList.toggle("on", !!fav);
+  send({ type: "viewing", item_id: i.id });
   openModal("sheet");
+  renderCheaper();
+}
+function renderCheaper() {
+  const box = $("#sheet-cheaper"), ids = S.ctx?.adaptive?.cheaper || [];
+  if (!S.sheetItem || !ids.length) return box.classList.add("hidden");
+  box.classList.remove("hidden");
+  box.innerHTML = `<b>Lighter on the wallet</b><small class="muted">Similar dishes for less</small>` + ids.map(itemById).filter(Boolean)
+    .map((i) => `<button class="mini-dish" data-target data-open="${i.id}"><span>${esc(i.name)}</span><b>${money(i.price)}</b></button>`).join("");
 }
 function updateSheet(blockedText) {
   const i = S.sheetItem;
@@ -405,6 +455,14 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("button, [data-target]");
   if (!t || t.disabled) return;
   const d = t.dataset;
+  send({ type: "activity", input_mode: S.inputMode });
+  if (d.demoAction) { const [source, name] = d.demoAction.split(":"); return send({ type: "demo_action", source, name }); }
+  if (d.content) return contentAction(d.content, d.cid);
+  if (d.contentAr) return send({ type: "ar_show", item_id: d.contentAr });
+  if (d.favdel) return send({ type: "toggle_favorite", item_id: d.favdel });
+  if (d.savedAdd) { const so = S.profile.saved.find((x) => x.id === +d.savedAdd); so.items.forEach((l) => addToCart(l.id, l.qty)); closeModal("profile"); return go("review"); }
+  if (d.savedDel) return send({ type: "delete_saved_order", id: +d.savedDel });
+  if (d.savedRen) { const n = prompt("New name for this order:"); if (n) send({ type: "rename_saved_order", id: +d.savedRen, name: n }); return; }
   if (d.go) { if (d.input) setInputMode(d.input); return go(d.go); }
   if (d.cat) { S.cat = d.cat; return render(); }
   if (d.open) return openSheet(d.open);
@@ -441,6 +499,14 @@ document.addEventListener("click", (e) => {
     case "btn-finish": send({ type: "end_session" }); return;
     case "btn-reorder": S.ctx.reorder.forEach((id) => addToCart(id)); return go("review");
     case "btn-context": return $("#ctx-panel").classList.toggle("hidden");
+    case "btn-profile": openModal("profile"); return send({ type: "profile" });
+    case "pf-save": return send({ type: "update_profile", fields: { name: $("#pf-name").value, language: $("#pf-lang").value,
+      diet: $("#pf-veg").checked ? ["vegetarian"] : [], age_group: $("#pf-child").checked ? "child" : "adult" } });
+    case "pf-face": return send({ type: "face_enroll" });
+    case "pf-delete": if (confirm("Delete your account, points and face data? This cannot be undone.")) { closeModal("profile"); send({ type: "delete_account" }); } return;
+    case "btn-save-order": { const n = prompt("Name this order (e.g. Friday lunch):", "My usual"); if (n !== null) send({ type: "save_order", name: n, items: [...S.cart].map(([id, qty]) => ({ id, qty })) }); return; }
+    case "sheet-fav": send({ type: "toggle_favorite", item_id: S.sheetItem.id }); $("#sheet-fav span").textContent = $("#sheet-fav").classList.toggle("on") ? "In favourites" : "Favourite"; return;
+    case "sheet-ar": return send({ type: "ar_show", item_id: S.sheetItem.id });
     case "sheet-close": return closeModal("sheet");
     case "sheet-minus": S.sheetQty = Math.max(1, S.sheetQty - 1); return updateSheet();
     case "sheet-plus": S.sheetQty = Math.min(20, S.sheetQty + 1); return updateSheet();
@@ -452,7 +518,7 @@ document.addEventListener("click", (e) => {
         diet: $("#rg-veg").checked ? ["vegetarian"] : [], age_group: $("#rg-child").checked ? "child" : "adult" });
   }
 });
-["sheet", "redeem", "signin", "help"].forEach((id) => $("#" + id).addEventListener("click", (e) => { if (e.target.id === id) closeModal(id); }));
+["sheet", "redeem", "signin", "help", "profile"].forEach((id) => $("#" + id).addEventListener("click", (e) => { if (e.target.id === id) closeModal(id); }));
 $("#show-all").addEventListener("change", (e) => { S.showAll = e.target.checked; render(); });
 
 function openSignin() {
@@ -556,7 +622,8 @@ function resetSession() {
   S.cart.clear(); S.orderKey = null; S.cat = null; S.handControl = false; S.inputMode = "touch"; S.lastOrder = null; S.lang = null;
   S.game = null; clearInterval(S.gameTimer);
   $("#cursor").classList.remove("on");
-  ["sheet", "redeem", "signin", "help"].forEach(closeModal);
+  ["sheet", "redeem", "signin", "help", "profile"].forEach(closeModal);
+  S.profile = null;
   go("welcome");
 }
 
@@ -583,6 +650,89 @@ $("#demo-user").addEventListener("change", (e) => send({ type: "demo_set_user", 
 $("#demo-beacon").addEventListener("change", (e) => send({ type: "demo_set_beacon", on: e.target.checked }));
 ["#demo-person", "#demo-hand"].forEach((s) => $(s).addEventListener("change", () => send({ type: "demo_set_presence", person: $("#demo-person").checked, hand: $("#demo-hand").checked })));
 $("#demo-dark").addEventListener("change", (e) => send({ type: "demo_set_light", brightness: e.target.checked ? 30 : 140 }));
+$("#demo-emotion").addEventListener("change", (e) => send({ type: "demo_set_emotion", emotion: e.target.value }));
+$$(".demo-objs input").forEach((el) => el.addEventListener("change", () => send({ type: "demo_set_objects", objects: $$(".demo-objs input:checked").map((x) => x.value) })));
+$("#demo-gaze").addEventListener("change", (e) => e.target.value && send({ type: "demo_gaze_item", item_id: e.target.value }));
+function fillDemoLists() {
+  $("#demo-gaze").innerHTML = `<option value="">—</option>` + S.menu.items.map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
+  $("#demo-user").innerHTML = `<option value="">Nobody / guest</option>` + S.users.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
+}
+
+// ================================================================ Phase IV: context content + adaptive interface
+const EMOJI = { happy: "😊", neutral: "😐", sad: "😢", angry: "😠", surprise: "😮", fear: "😨", disgust: "🤢" };
+function adaptiveHtml(c) {
+  const a = c.adaptive || {};
+  let h = "";
+  if (a.offer_help) h += `<div class="warning adapt"><svg><use href="#i-info"/></svg><span>Need a hand? We're happy to help.</span>
+      <button class="btn primary sm" data-target data-action="staff">Call staff</button>${a.suggest_touch ? `<button class="btn outline sm" data-target data-action="touch">Switch to touch</button>` : ""}</div>`;
+  if (a.help_tip) h += `<div class="warning tip"><svg><use href="#i-info"/></svg>${esc(a.help_tip)}</div>`;
+  return h;
+}
+function renderContent() {
+  const c = S.ctx, show = ["home", "menu"].includes(S.screen);
+  const list = (c.content || []).filter((x) => x.kind !== "tip" || !c.adaptive?.offer_help).slice(0, c.adaptive?.simplify ? 1 : 2);
+  const treat = c.adaptive?.treat && !list.some((x) => x.item_ids.some((i) => itemById(i)?.cat === "desserts"));
+  $("#ctx-content").classList.toggle("hidden", !show || (!list.length && !treat));
+  if (!show) return;
+  $("#ctx-content").innerHTML = list.map((x) => {
+    const items = x.item_ids.map(itemById).filter(Boolean);
+    const btn = x.kind === "offer" && items.length ? `<button class="btn primary sm" data-target data-content="add" data-cid="${x.id}">Add ${items.length > 1 ? "both" : ""} · ${money(items.reduce((s, i) => s + i.price, 0))}</button>`
+      : x.kind === "recommendation" && items.length ? `<button class="btn outline sm" data-target data-content="see" data-cid="${x.id}">See ${esc(items[0].name)}</button>`
+      : x.kind === "ar" && items.length ? `<button class="btn outline sm" data-target data-content="ar" data-cid="${x.id}"><svg><use href="#i-cube"/></svg>View in AR</button>` : "";
+    return `<div class="ctx-banner ${x.kind}" title="Shown because: ${esc(x.why)}"><span class="kind">${x.kind === "ar" ? "AR" : x.kind}</span>
+      <div><b>${esc(x.title)}</b><small>${esc(x.body || "")}</small></div>${btn}</div>`;
+  }).join("") + (treat ? `<div class="ctx-banner treat"><span class="kind">for you</span><div><b>Feeling good? Finish with something sweet.</b>
+      <small>Desserts, a game on your phone, or a reward with your points.</small></div><button class="btn outline sm" data-target data-cat-go="desserts">Desserts</button></div>` : "");
+}
+function contentAction(what, cid) {
+  const x = (S.ctx.content || []).find((r) => String(r.id) === String(cid));
+  if (!x) return;
+  if (what === "add") x.item_ids.forEach((i) => addToCart(i));
+  if (what === "see") { const it = itemById(x.item_ids[0]); S.cat = it.cat; go("menu"); openSheet(it.id); }
+  if (what === "ar") send({ type: "ar_show", item_id: x.item_ids[0] });
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-cat-go]"); if (b) { S.cat = b.dataset.catGo; go("menu"); } });
+
+// ---- $1 actions (skeleton + objects) ----
+function onAction(m) {
+  toast(`${m.source === "object" ? "Object" : "Body"} action: ${m.name}`, m.meaning || "", null, "plain");
+  if (m.source === "skeleton" && m.name === "clap") go("games");
+  if (m.source === "skeleton" && m.name === "boxing") back();
+  if (m.source === "object" && m.name === "circle") { S.cat = "drinks"; go("menu"); }
+}
+
+// ---- customer profile (CRUD) ----
+function renderProfile() {
+  const p = S.profile; if (!p) return;
+  const u = p.user;
+  if (document.activeElement?.id !== "pf-name") $("#pf-name").value = u.name;
+  $("#pf-lang").value = u.language; $("#pf-veg").checked = u.diet.includes("vegetarian"); $("#pf-child").checked = u.age_group === "child";
+  $("#pf-face-text").textContent = u.face_enrolled ? `Face ID is on (registered ${u.face_enrolled.slice(0, 10)}). Register again to update it.`
+    : "Sign in by looking at the camera. We keep only 128 numbers that describe your face (an encoding), never the photos.";
+  $("#pf-favs").innerHTML = u.favorites.map(itemById).filter(Boolean).map((i) => `<div class="mini"><span>${esc(i.name)}</span>
+      <button class="link-btn" data-target data-favdel="${i.id}">Remove</button></div>`).join("") || `<p class="muted small">Tap ♡ Favourite on any dish.</p>`;
+  $("#pf-saved").innerHTML = p.saved.map((o) => `<div class="mini"><span><b>${esc(o.name)}</b><br><small>${o.items.map((l) => `${l.qty}× ${esc(itemById(l.id)?.name || l.id)}`).join(", ")}</small></span>
+      <span class="row" style="gap:2px"><button class="link-btn" data-target data-saved-add="${o.id}">Add</button><button class="link-btn" data-target data-saved-ren="${o.id}">Rename</button>
+      <button class="link-btn danger" data-target data-saved-del="${o.id}">Delete</button></span></div>`).join("") || `<p class="muted small">Use “Save this order” in the order panel.</p>`;
+}
+function faceProgress(m) {
+  const bar = $("#pf-face-bar"); bar.classList.remove("hidden");
+  bar.firstElementChild.style.width = `${Math.round((m.n / (m.of || 1)) * 100)}%`;
+  if (m.text) $("#pf-face-text").textContent = m.text;
+}
+
+// screenshot / demo helpers, e.g. index.html?screen=menu&cat=mains&sheet=m1&panel=1
+const QP = new URLSearchParams(location.search);
+let qpDone = false;
+window.addEventListener("hub", (e) => {
+  if (qpDone || e.detail.type !== "context" || !S.menu) return;
+  qpDone = true;
+  if (QP.get("cat")) S.cat = QP.get("cat");
+  if (QP.get("screen")) go(QP.get("screen"));
+  if (QP.get("sheet")) openSheet(QP.get("sheet"));
+  if (QP.get("panel")) $("#ctx-panel").classList.remove("hidden");
+  if (QP.get("modal")) openModal(QP.get("modal"));
+});
 
 go("welcome");
 connect();
