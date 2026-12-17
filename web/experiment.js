@@ -79,10 +79,10 @@
         </div>
       </div>`;
     modal.classList.remove("hidden");
-    const upd = () => { const pid = $("#ex-pid").value.trim().toUpperCase() || "P01";
+    const upd = () => { if (!$("#ex-pid")) return; const pid = $("#ex-pid").value.trim().toUpperCase() || "P01";
       $("#ex-order").textContent = "Order for " + pid + ": " + order(pid, conds()).map((c) => CONDITIONS[c]).join(" → "); };
     const conds = () => [...document.querySelectorAll(".ex-cond:checked")].map((x) => x.value);
-    body.addEventListener("input", upd); upd();
+    body.oninput = upd; upd();  // (oninput, not addEventListener: the modal body is reused for the questionnaires)
     $("#ex-go").onclick = () => {
       const pid = $("#ex-pid").value.trim().toUpperCase();
       if (!/^P\d{1,3}$/.test(pid)) return ($("#ex-err").textContent = "Use an ID like P01 (no names).");
@@ -206,6 +206,7 @@
   }
   function questionnaires(c) {
     bar.classList.add("hidden");
+    body.oninput = null;
     body.innerHTML = `<h2 class="serif-lg">About ${CONDITIONS[c].toLowerCase()}</h2>
       <p class="muted">Please answer about the <b>${CONDITIONS[c]}</b> method you just used. There are no right answers.</p>
       <div class="q-scroll">
