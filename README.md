@@ -1,147 +1,170 @@
-# OLIVE / TABLE — Interactive Entertainment Restaurant Menu System (Phase II)
+# OLIVE / TABLE — Interactive Entertainment Restaurant Menu System
 
-CS484 HCI, Fall 2026, MSA University.
+CS484 HCI, Fall 2026, MSA University · Phases II–IV
 
-This is a gesture-controlled restaurant menu. A tablet-style web page shows the menu. Python services track the customer's hand skeleton with **MediaPipe**, classify hand movements with **DollarPy**, and identify the customer by their phone's **Bluetooth**. All the parts talk to each other through **sockets**, and the screen loads **different content depending on the context**: time of day, who the customer is, whether someone is present, whether a hand is visible, lighting, and whether the phone is inside the restaurant.
+A restaurant-table tablet where customers order by **touch** or by **hand gestures**; the project compares the two techniques. The screen adapts to its context:
+- who is at the table (face ID or Bluetooth phone)
+- the time of day
+- the guest's **facial expression** and **gaze**
+- the **objects on the table** (YOLO)
+- **body and object actions** ($1)
+- the stage of the restaurant **scenario**
+
+A **Unity + Vuforia AR** app shows the dishes in 3D on the printed table card. Staff manage context-aware content live, and a built-in **experiment mode** records the user study that is analysed with **repeated-measures ANOVA**.
+
+> **Every recognition model is trained by us on a dataset and evaluated on held-out data.** See `reports/phase4_technical.md`, with figures in `reports/figures/`.
+
+## Phase IV rubric: where everything is
+
+| # | Rubric item | Marks | Where | Result |
+|---|---|---|---|---|
+| 1 | CRUD content based on the context | 2 | staff.html → **Context content** (`web/staff_phase4.js`), `hub/db.py` `context_content`, `hub/adaptive.py`; customer CRUD in **My profile** | live on every tablet |
+| 2 | Context-awareness service from the Scenario | 1 | `hub/scenario.py` (11 stages, logged); Context panel + staff **Scenario & study** | tested |
+| 3 | Display AR object | 2 | `ar_unity/` (Unity 2021.3 + Vuforia 10.12, C# `TcpClient` on port 5000); fallback `web/ar.html` | see `ar_unity/README.md` |
+| 4 | YOLO detection & tracking | 1 | `training/train_yolo.py` → `models/yolo_restaurant.pt`; `services/object_service.py` (ByteTrack) | mAP50 0.567 (10 classes) |
+| 5 | $1 actions for objects and skeleton | 1 | `services/action_service.py` (Holistic joints as strokes), `object_service.py` (track trajectories), `$1`/`$N` gesture templates | 83.3 % skeleton (unseen people), 100 % drawn gestures (unseen users) |
+| 6 | User ID by face identification | 1 | `training/train_face.py`, `services/face_service.py`, `tools/enroll_face.py` | 96.7 % known identified, 0 % false accepts |
+| 7 | Facial expression + adaptive UI | 1 | `training/train_emotion.py` → our CNN, `services/emotion_service.py`, rules in `hub/adaptive.py` | 71.8 % on FER-2013 PrivateTest |
+| 8 | Gaze heatmap + adaptive UI | 2 | calibration `web/gaze.js` → `services/gaze_service.py` (per-user ridge / CNN), `tools/gaze_heatmap.py`, staff **Attention** | error shown after each calibration |
+| 9 | Experiments with 5 users | 1 | tablet **Experiment mode** (`web/experiment.js`), `experiments/` (protocol, consent, script, checklist) | run by the team |
+| 10 | Results with ANOVA | 2 | `analysis/analyze_experiments.py` → `reports/experiment_results.md` | pipeline tested |
+| 11 | Heuristic evaluation | 1 | `reports/heuristic_evaluation.md` (+ fixes in code) | done |
+
+The 10-minute demo for all 11 items is in `docs/demo_script.md`.
+
+## Architecture
+
+```
+ camera_server ──frames, TCP :5051──► gesture · face · emotion · gaze · objects · actions   (one process each)
+                                          │ JSON lines over TCP :5050  (common/protocol.py)
+ bluetooth_service ─────────────────────► hub/hub.py ── SQLite data/restaurant.db
+                                          context_engine + adaptive + scenario + experiments
+                         WebSocket :8765 │                     │ TCP :5000
+   tablet index.html · staff.html · game.html · ar.html        Unity AR app (C# TcpClient)
+```
+
+Only one process can open a webcam on Windows, so `services/camera_server.py` shares it. It uses Lab 4's threads and a `Lock`. Every service also runs on its own and then opens the camera directly.
+
+## Setup (once)
+
+You need Windows or macOS, **Python 3.11** (MediaPipe has no wheels for 3.13+), Chrome, and an NVIDIA GPU (optional, but it makes training fast).
+
+```bash
+py -3.11 -m venv .venv
+.venv\Scripts\activate                     # macOS: source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # CPU-only: pip install torch torchvision
+pip install -r requirements.txt
+pip install --no-deps face_recognition git+https://github.com/ageitgey/face_recognition_models
+```
+
+The trained models are already in `models/` on the development laptop. They are not in git (too big), so copy that folder to teammates, or reproduce them with the **"Training the models"** commands below.
+
+## Running it
+
+```bash
+python run_all.py --all            # hub + camera + gestures + face + emotion + gaze + YOLO + $1 actions + Bluetooth
+python run_all.py --all --bt-sim   # Bluetooth replaced by typed commands
+python run_all.py --face --emotion # choose services
+python run_all.py --no-camera      # touch only
+python run_all.py --all --headless # no OpenCV debug windows
+```
+
+| Page | Address |
+|---|---|
+| Tablet | http://localhost:8000. Use `?kiosk=1` on real tables (hides the demo panel). |
+| Staff | http://localhost:8000/staff.html. Logins: `mona` / `1234` (supervisor), `admin` / `0000`. Pages: Orders · Menu · **Context content** · **Attention** · **Scenario & study** |
+| Web AR | http://localhost:8000/ar.html. `?preview=1` shows it without a camera. |
+| Unity AR | `ar_unity/README.md` |
+| Phone game | the QR code on the Games screen |
+
+The 🧠 **Context panel** (bottom right of the tablet) shows:
+- the scenario stepper
+- every sensor's status
+- every context rule that fired, with the reason
+- demo controls for time, user, beacon, presence, light, emotion, objects, actions and gaze dwell
+- *Calibrate gaze* and *Experiment mode*
+
+## Training the models
+
+```bash
+python -m training.download_datasets                     # FER-2013, LFW, $1, $N MMG, KTH, COCO annotations
+python -m training.train_emotion                          # our CNN on FER-2013        (Colab: training/train_emotion.ipynb)
+python -m tools.enroll_face --name <Name>                 # each team member, then:
+python -m training.train_face --purge-photos              # encodings + SVM + unknown threshold
+python -m training.train_dollar_gestures                  # $1 + $N MMG -> templates for the drawn gestures
+python -m tools.record_har --label wave --person <name>   # optional own clips, then:
+python -m training.train_har_skeleton                     # KTH + own clips -> skeleton $1 templates
+python -m training.train_object_actions                   # object-trajectory $1 templates
+python -m tools.make_table_card                           # table card = AR target + AR.js marker + YOLO class
+python -m training.prepare_yolo_dataset --train 2000 --val 400 --synthetic 600
+python -m training.train_yolo                             # YOLO11 fine-tuned (Colab: training/train_yolo.ipynb)
+```
+
+Gaze is trained **per person on the tablet**: Context panel → *Calibrate gaze*. The error in pixels and degrees is shown at the end.
+
+## The user study and analysis
+
+See `experiments/README.md`. In short: Context panel → **Experiment mode** → consent, participant ID, counterbalanced conditions → 4 tasks per condition → SUS, UES-SF and satisfaction on the tablet. Then:
+
+```bash
+python -m tools.export_experiments          # SQLite -> experiments/data/*.csv
+python -m analysis.analyze_experiments      # RM-ANOVA -> reports/experiment_results.md + figures
+python -m tools.gaze_heatmap --by-condition # heatmaps per condition / participant
+```
+
+## Tests
+
+```bash
+python -m unittest tests.test_hub_phase4    # content CRUD, matching, adaptive rules, scenario, experiments (12 tests)
+python -m hub.hub  &  python -m tests.smoke_live    # every socket: tablet, staff CRUD, sensors, Unity AR port
+python -m tools.capture_screens             # screenshots of every screen (headless Chrome) -> reports/screenshots
+```
 
 ---
 
-## 1. How it fits the Phase II rubric
+## Phase II features (still there)
 
-| Rubric item | Where it is in the project |
-|---|---|
-| Track human skeleton with MediaPipe and classify the movement with DollarPy | `services/tracker.py` tracks the 21-point hand skeleton and the body pose. `services/gesture_service.py` turns pinch-and-draw strokes into point lists. `services/gesture_recognizer.py` classifies them with `dollarpy.Recognizer` against the templates in `templates/`. |
-| Use Bluetooth to capture the user ID and discover | `services/bluetooth_service.py` discovers nearby devices (PyBluez or bleak). `hub/hub.py → on_bt_scan()` matches each phone MAC address to a customer in `data/users.json` and detects the restaurant beacon. |
-| Use socket programming to communicate between the parts | `common/protocol.py` holds the TCP JSON-lines protocol between the services and the hub. `hub/websocket.py` is a WebSocket server written by hand on raw `socket` (handshake plus frame encoding and decoding), used by the tablet and the phone. |
-| Load different content based on context | `hub/context_engine.py`. Every rule that fires is listed live in the **🧠 Context** panel on screen. |
-| Implementation of the Figma interface | Built from the team's Figma file (OLIVE / TABLE tokens, fonts, copy, photos): `web/index.html` (S-01…S-18), `web/staff.html` (S-19, S-20), `web/game.html` (P-01…P-03) |
-| Survey & critical analysis | `python -m tools.analyze_survey responses.csv` → results table + one chart per question |
-| Database | `hub/db.py` – SQLite file `data/restaurant.db` (users, menu, orders, points ledger, rewards, staff, audit). Created automatically; delete it to reset. |
-
-## 2. Architecture
-
-```
- ┌────────────────────┐   TCP :5050 (JSON lines)   ┌──────────────────────────┐  WebSocket :8765  ┌─────────────────┐
- │ gesture_service.py │ ─────────────────────────► │                          │ ────────────────► │ Tablet UI       │
- │ camera → MediaPipe │  presence, cursor, click,  │        hub/hub.py        │ ◄──────────────── │ web/index.html  │
- │ → DollarPy         │  gesture, palm             │  state + context engine  │  orders, redeem   └─────────────────┘
- └────────────────────┘                            │  + orders + game tokens  │
- ┌────────────────────┐   TCP :5050                │                          │  WebSocket :8765  ┌─────────────────┐
- │ bluetooth_service  │ ─────────────────────────► │  HTTP :8000 serves web/  │ ◄───────────────► │ Phone game page │
- │ discover devices   │  bt_scan (MAC, name, RSSI) └──────────────────────────┘                   │ web/game.html   │
- └────────────────────┘                                                                           └─────────────────┘
-```
-
-## 3. Setup (one time)
-
-You need Python 3.10–3.12 (MediaPipe wheels may not exist for the newest Python) and Chrome.
-
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
-pip install mediapipe opencv-python numpy dollarpy
-pip install pybluez2          # or: pip install bleak
-python -m tools.make_templates
-```
-
-The first time the camera starts, the MediaPipe model files (about 10 MB) are downloaded into `models/`, so you need internet access for that one run. The code works with both the new MediaPipe Tasks API and the old `mp.solutions` API.
-
-## 4. Running it
-
-```bash
-python run_all.py              # hub + camera + Bluetooth, then opens http://localhost:8000
-python run_all.py --bt-sim     # same, but Bluetooth is replaced by typed commands
-python run_all.py --no-camera  # touch only
-```
-
-You can also run each part in its own terminal, which is clearer when you explain the sockets in the discussion:
-
-```bash
-python -m hub.hub
-python -m services.gesture_service
-python -m services.bluetooth_service
-```
-
-Press F11 in Chrome for full screen.
-
-**Pages**
-- Tablet (customer): http://localhost:8000
-- Staff dashboard: http://localhost:8000/staff.html — demo logins `mona` / PIN `1234` (supervisor), `admin` / PIN `0000`
-- Phone game: opened by scanning the QR code on the Games screen (phone must be on the same Wi-Fi as the laptop)
-
-The database is created from `data/menu.json` and `data/users.json` on first run. Edit those, then delete `data/restaurant.db` to reload them.
-
-### Register your own phones (important for the demo)
-1. Open your phone's Bluetooth settings screen so the phone is discoverable.
-2. Run `python -m services.bluetooth_service --list` and find your phone's MAC address.
-3. Put that MAC address into `data/users.json` for Omar, Nadia or Ziad and delete `data/restaurant.db` — or simply use **Sign in with your phone → Register this phone** on the tablet, which saves it to the database.
-4. For the **beacon**, use any device that stays in the room (a second phone, a laptop or an ESP32) and put its MAC address under `"beacons"`.
-
-> Modern iPhones and Android phones often randomise their BLE address. Classic discovery (`pybluez2`) with the Bluetooth settings screen open is the most reliable way to get a stable MAC. If Bluetooth misbehaves on the day, use `--bt-sim` or the Context panel.
-
-## 5. Gestures
-
+### Gestures (MediaPipe hands + DollarPy)
 | Gesture | Action |
 |---|---|
-| ✋ Open palm held for about 0.6 s | Turn hand control on (wakes the screen) |
-| Move your hand | Move the cursor (anchored to the index-finger knuckle) |
-| 🤏 Quick pinch (thumb + index) | Click whatever is under the cursor |
-| Pinch, then swipe left / right | Next / previous category |
-| Pinch, then swipe up / down | Scroll the dishes |
-| Pinch, then draw a ⭕ circle | Open "My order" |
-| Pinch, then draw a ✔ check mark | Add the open dish / place the order |
-| Pinch, then draw an ❌ X | Back / cancel (release and pinch again quickly for the second line) |
-| Pinch, then draw a 🔺 triangle | Call staff |
+| ✋ Open palm held for about 0.6 s | Turn hand control on |
+| Move your hand | Move the cursor (index knuckle) |
+| 🤏 Quick pinch | Click whatever is under the cursor |
+| Pinch + swipe left / right | Next / previous category |
+| Pinch + swipe up / down | Scroll |
+| Pinch + ⭕ circle | Open "My order" |
+| Pinch + ✔ check | Add the open dish / place the order |
+| Pinch + ❌ X | Back / cancel |
+| Pinch + 🔺 triangle | Call staff |
 
-Every gesture also has a button you can tap. **"Use touch instead"** is visible on every screen.
+Templates come from three places:
+- `templates/default_templates.json` (generated by `tools/make_templates.py`)
+- `templates/recorded_templates.json` (`python -m tools.record_templates`)
+- **Phase IV:** `templates/dollar_dataset_templates.json` (from the public $1 / $N datasets)
 
-### What are "templates"?
-DollarPy (the $P recognizer) does not train a model. You give it a few **example drawings** of each movement; these are the templates. When you draw something new, DollarPy compares it with every template and returns the closest name and a score.
+### Context rules
+Phase II: time of day → meal menu; Bluetooth user → greeting, language, diet, kids theme, favourites; presence (pose); hand; lighting; hand distance; restaurant beacon → games.
 
-- `templates/default_templates.json` is generated by `tools/make_templates.py` (6 shapes with several variations each).
-- `templates/recorded_templates.json` holds your own recorded examples, made with `python -m tools.record_templates`. Press 1–6 to choose a shape, pinch and draw it, press S to save, and press T to test. **Record about 5 samples of each shape per team member before the demo.** It makes recognition noticeably more reliable.
-- $P ignores drawing direction, so DollarPy recognises a horizontal line (`swipe_h`) and the code reads left or right from the start and end points.
+Phase IV adds: face ID; emotion; gaze; YOLO objects; $1 actions; scenario stage; and staff-managed content that combines any of these (see the technical report).
 
-## 6. Context-aware content
+### Register your own phone (Bluetooth)
+Run `python -m services.bluetooth_service --list`. Then either use **Sign in with your phone → Register this phone** on the tablet, or put the MAC address in `data/users.json` and delete `data/restaurant.db`. Modern phones randomise their BLE address, so keep the Bluetooth settings screen open, or use `--bt-sim`.
 
-| Context | Sensed by | What changes on screen |
-|---|---|---|
-| Time of day | clock (or the demo slider) | Breakfast, lunch, dinner or late-night menu. Items not served now are hidden ("Show the full menu" reveals them, greyed out). Greeting text and evening colours change. |
-| Who the user is | Bluetooth MAC → `users.json` | Personal greeting, points, a "For you" category with favourites, "Order again", and the points earned on checkout |
-| User's language | user profile | Arabic greeting and Arabic category names (Nadia) |
-| Dietary profile | user profile | Only vegetarian dishes are shown (Nadia) |
-| Child profile | user profile | Kids theme, Kids category first, no caffeine or spicy items (Ziad) |
-| Person present | MediaPipe Pose skeleton | Attract screen ↔ welcome screen. The session resets after 45 s with nobody present (privacy on a shared device). |
-| Hand present | MediaPipe Hands skeleton | Gesture mode and cursor, or touch hints |
-| Lighting | camera brightness | Warning banner and larger touch targets |
-| Hand distance | hand skeleton size | "Move your hand closer" hint |
-| Inside the restaurant | Bluetooth beacon discovered | Games are unlocked or locked. The phone game page is refused if the beacon isn't found or the QR token has expired or been used. |
-
-## 7. Demo script (about 4 minutes)
-
-1. Start the app with nobody in front of the camera. The **attract screen** shows.
-2. Step in front of the camera. The screen wakes up (pose skeleton). Bring Omar's phone close. The screen shows **"Good afternoon, Omar"** with his points and "Order again".
-3. Show an open palm to turn hand control on. Open the **Interactive Menu** with a pinch.
-4. Swipe to change category, pinch **+ Add** on a dish, draw a **circle** to open the order, then draw a **check mark** to place it. The success screen shows the order number and the points earned.
-5. Open 🧠 Context and move the time slider to 19:00. The dinner menu loads. Switch the user to Nadia: the greeting and categories change to Arabic and only vegetarian dishes show. Tick "Low light": the warning appears and the targets get bigger.
-6. Open **Games**. Unlocked because the beacon is present. Scan the QR code with a phone on the same Wi-Fi; the phone verifies and the game starts. Untick the beacon: Games become locked.
-
-## 8. Files
+## Files
 
 ```
-run_all.py                 start everything
-config.json                ports, thresholds, scan timing
-common/protocol.py         TCP JSON-lines protocol + auto-reconnecting client
-hub/hub.py                 central server: TCP + WebSocket + HTTP, state, orders, games
-hub/websocket.py           WebSocket server written on raw sockets
-hub/context_engine.py      context rules → which content to load
-services/tracker.py        MediaPipe hand + pose skeleton (Tasks and legacy APIs)
-services/gesture_service.py   camera loop, palm activation, pinch click, strokes, preview window
-services/gesture_recognizer.py DollarPy wrapper + direction for swipes
-services/bluetooth_service.py  device discovery (pybluez2 / bleak / --simulate)
-tools/make_templates.py    generate default DollarPy templates
-tools/record_templates.py  record your own templates with the camera
-tools/simulator.py         keyboard simulator for every sensor event
-data/menu.json, users.json menu, customers (MAC → profile), rewards
-web/                       tablet UI + phone game page
+run_all.py                    start everything (flags per service)
+config.json                   ports, thresholds, per-service settings
+common/                       protocol (JSON lines), shared camera frames, fast dollarpy
+hub/                          hub.py (+ hub_phase4.py), db.py, context_engine.py, adaptive.py, scenario.py, websocket.py
+services/                     camera_server, gesture, face, emotion, gaze, object, action, bluetooth (+ model code)
+training/                     dataset download/prep, every training script, Colab notebooks, metrics helpers
+tools/                        enrol faces, record clips/trajectories, table card, heatmaps, export, screenshots, simulator
+analysis/analyze_experiments.py   repeated-measures ANOVA
+web/                          tablet (app.js, gaze.js, experiment.js), staff (staff.js, staff_phase4.js), game, AR
+ar_unity/                     Unity + Vuforia scripts, target image, setup guide
+experiments/                  study protocol, consent, facilitator script, checklist (+ data, gaze CSVs)
+reports/                      phase4_technical.md, heuristic_evaluation.md, figures/, metrics/, screenshots/
+datasets/README.md            dataset sources and licences (data itself not in git)
+models/                       trained weights (not in git)
 ```

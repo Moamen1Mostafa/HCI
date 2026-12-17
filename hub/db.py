@@ -552,6 +552,16 @@ class DB:
     def set_face(self, user_id, label):
         self.x("UPDATE users SET face_label=?, face_enrolled=? WHERE id=?", (label, now(), user_id))
 
+    def user_for_face(self, label):
+        """Face label -> user; an enrolled team member without an account gets one (LFW stand-ins never do)."""
+        u = self.user_by_face(label)
+        if u or not label or label.startswith("lfw_") or label == "unknown":
+            return u
+        uid = "U" + secrets.token_hex(3).upper()
+        self.x("INSERT INTO users(id,name,mac,language,age_group,diet,favorites,points,created,face_label,face_enrolled) "
+               "VALUES(?,?,?,?,?,?,?,?,?,?,?)", (uid, label[:30], None, "en", "adult", "[]", "[]", 0, now(), label, now()))
+        return self.user(uid)
+
     def user_by_face(self, label):
         r = self.q("SELECT * FROM users WHERE face_label=? OR lower(name)=lower(?) ORDER BY face_label IS NULL LIMIT 1",
                    (label, label), one=True)

@@ -61,7 +61,7 @@ class Phase4Mixin:
         label, conf = msg.get("label"), float(msg.get("confidence") or 0)
         changed = was != self.env["face"]
         if label and label != "unknown" and label != self.face_user_label:
-            u = self.db.user_by_face(label)
+            u = self.db.user_for_face(label)
             if u:
                 self.face_user_label = label
                 if not self.user or self.user["id"] != u["id"]:

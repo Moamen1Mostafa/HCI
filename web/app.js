@@ -117,9 +117,11 @@ function render() {
   $("#warnings").innerHTML = (c.warnings || []).map((w) => `<div class="warning"><svg><use href="#i-alert"/></svg>${esc(w.text)}</div>`).join("") + adaptiveHtml(c);
   $("#btn-profile").classList.toggle("hidden", !u);
   $("#btn-save-order").classList.toggle("hidden", !u || !S.cart.size);
-  const emo = c.emotion;
-  $("#sess-emotion").classList.toggle("hidden", !emo);
-  if (emo) $("#sess-emotion").textContent = `${EMOJI[emo] || "🙂"} ${emo}`;
+  // Heuristic-evaluation fix: the guest never sees an emotion label ("Angry" is intrusive);
+  // only a neutral note when the screen adapted. The label stays in the staff/facilitator Context panel.
+  const adapted = ad.simplify || ad.treat || (ad.cheaper || []).length || ad.gaze_item;
+  $("#sess-emotion").classList.toggle("hidden", !adapted);
+  if (adapted) $("#sess-emotion").textContent = "✨ Adapted for you";
   $("#modules").innerHTML = `Context` + [["gesture", "Camera"], ["bluetooth", "Bluetooth"]].map(([m, n]) =>
     `<i class="dot ${c.modules?.[m] || c.modules?.[m + "-sim"] ? "ok" : ""}"></i>${n}`).join("") + `<i class="dot ${c.games_unlocked ? "ok" : ""}"></i>Beacon`;
 
@@ -177,14 +179,17 @@ function renderMenu() {
   $("#mode-controls").innerHTML = handOn()
     ? `<span class="mode-chip"><svg><use href="#i-hand"/></svg>Hand control active</span><span class="status"><svg><use href="#i-check"/></svg>Camera on</span>
        <button class="link-btn" data-target data-action="touch">Turn camera off</button><button class="btn outline" data-target data-action="touch">Use touch instead</button>`
-    : `<button class="btn outline" data-target data-action="hand">Touch <svg><use href="#i-tick"/></svg> / Hand control</button>`;
+    : `<div class="segmented" role="group" aria-label="Input method"><button class="seg on" data-target data-action="touch" aria-pressed="true"><svg><use href="#i-tick"/></svg>Touch</button><button class="seg" data-target data-action="hand" aria-pressed="false"><svg><use href="#i-hand"/></svg>Hand control</button></div>`;
   $("#cat-rail").innerHTML = cats.map((id) => `<button class="cat ${id === S.cat ? "current" : ""}" data-target data-cat="${id}" data-label="${esc(catName(catInfo(id)))}">${esc(catName(catInfo(id)))}</button>`).join("");
 
   const rank = c.adaptive?.attention_rank || {};
-  const items = (S.cat === "foryou" ? c.favorites.map(itemById).filter(Boolean)
+  let items = (S.cat === "foryou" ? c.favorites.map(itemById).filter(Boolean)
     : S.menu.items.filter((i) => i.cat === S.cat && (S.showAll || c.visible_items.includes(i.id))))
     // gaze attention: dishes people look at most move up (stable for the rest)
     .map((i, n) => [i, n]).sort((a, b) => (rank[a[0].id] ?? 999) - (rank[b[0].id] ?? 999) || a[1] - b[1]).map((x) => x[0]);
+  // the order is fixed while the guest stays in this category, so cards never move under the cursor / gaze
+  if (S.rankCache?.cat === S.cat) items.sort((a, b) => (S.rankCache.pos[a.id] ?? 999) - (S.rankCache.pos[b.id] ?? 999));
+  else S.rankCache = { cat: S.cat, pos: Object.fromEntries(items.map((i, n) => [i.id, n])) };
   $("#featured").innerHTML = S.cat === cats[0] && c.featured.length && S.cat !== "foryou"
     ? c.featured.map((id) => itemById(id)).filter(Boolean).map((i) => `<span class="status"><svg><use href="#i-check"/></svg>${c.user ? "Recommended for you" : "Popular this " + (c.meal_period === "late" ? "evening" : c.meal_period)}: ${esc(i.name)}</span>`).join("") : "";
   $("#grid").innerHTML = items.map(cardHtml).join("") || `<div class="empty">Nothing here right now.</div>`;
@@ -462,7 +467,8 @@ document.addEventListener("click", (e) => {
   if (d.favdel) return send({ type: "toggle_favorite", item_id: d.favdel });
   if (d.savedAdd) { const so = S.profile.saved.find((x) => x.id === +d.savedAdd); so.items.forEach((l) => addToCart(l.id, l.qty)); closeModal("profile"); return go("review"); }
   if (d.savedDel) return send({ type: "delete_saved_order", id: +d.savedDel });
-  if (d.savedRen) { const n = prompt("New name for this order:"); if (n) send({ type: "rename_saved_order", id: +d.savedRen, name: n }); return; }
+  if (d.savedRen) { const row = t.closest(".mini"); row.innerHTML = `<input class="ren" maxlength="40" value="${esc(S.profile.saved.find((x) => x.id === +d.savedRen).name)}"><button class="link-btn" data-target data-saved-ok="${d.savedRen}">Save</button>`; row.querySelector("input").focus(); return; }
+  if (d.savedOk) return send({ type: "rename_saved_order", id: +d.savedOk, name: t.parentElement.querySelector("input").value });
   if (d.go) { if (d.input) setInputMode(d.input); return go(d.go); }
   if (d.cat) { S.cat = d.cat; return render(); }
   if (d.open) return openSheet(d.open);
@@ -504,7 +510,10 @@ document.addEventListener("click", (e) => {
       diet: $("#pf-veg").checked ? ["vegetarian"] : [], age_group: $("#pf-child").checked ? "child" : "adult" } });
     case "pf-face": return send({ type: "face_enroll" });
     case "pf-delete": if (confirm("Delete your account, points and face data? This cannot be undone.")) { closeModal("profile"); send({ type: "delete_account" }); } return;
-    case "btn-save-order": { const n = prompt("Name this order (e.g. Friday lunch):", "My usual"); if (n !== null) send({ type: "save_order", name: n, items: [...S.cart].map(([id, qty]) => ({ id, qty })) }); return; }
+    case "btn-save-order": {
+      const name = `${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${S.ctx.meal_period}`;  // e.g. "Friday lunch"; rename in My profile
+      return send({ type: "save_order", name, items: [...S.cart].map(([id, qty]) => ({ id, qty })) });
+    }
     case "sheet-fav": send({ type: "toggle_favorite", item_id: S.sheetItem.id }); $("#sheet-fav span").textContent = $("#sheet-fav").classList.toggle("on") ? "In favourites" : "Favourite"; return;
     case "sheet-ar": return send({ type: "ar_show", item_id: S.sheetItem.id });
     case "sheet-close": return closeModal("sheet");
@@ -680,7 +689,8 @@ function renderContent() {
     const btn = x.kind === "offer" && items.length ? `<button class="btn primary sm" data-target data-content="add" data-cid="${x.id}">Add ${items.length > 1 ? "both" : ""} · ${money(items.reduce((s, i) => s + i.price, 0))}</button>`
       : x.kind === "recommendation" && items.length ? `<button class="btn outline sm" data-target data-content="see" data-cid="${x.id}">See ${esc(items[0].name)}</button>`
       : x.kind === "ar" && items.length ? `<button class="btn outline sm" data-target data-content="ar" data-cid="${x.id}"><svg><use href="#i-cube"/></svg>View in AR</button>` : "";
-    return `<div class="ctx-banner ${x.kind}" title="Shown because: ${esc(x.why)}"><span class="kind">${x.kind === "ar" ? "AR" : x.kind}</span>
+    const KIND = { banner: "News", offer: "Offer", recommendation: "For you", tip: "Tip", ar: "AR" };
+    return `<div class="ctx-banner ${x.kind}" title="Shown because: ${esc(x.why)}"><span class="kind">${KIND[x.kind] || x.kind}</span>
       <div><b>${esc(x.title)}</b><small>${esc(x.body || "")}</small></div>${btn}</div>`;
   }).join("") + (treat ? `<div class="ctx-banner treat"><span class="kind">for you</span><div><b>Feeling good? Finish with something sweet.</b>
       <small>Desserts, a game on your phone, or a reward with your points.</small></div><button class="btn outline sm" data-target data-cat-go="desserts">Desserts</button></div>` : "");
@@ -733,6 +743,10 @@ window.addEventListener("hub", (e) => {
   if (QP.get("sheet")) openSheet(QP.get("sheet"));
   if (QP.get("panel")) $("#ctx-panel").classList.remove("hidden");
   if (QP.get("modal")) openModal(QP.get("modal"));
+});
+// kiosk mode for real customers: no demo Context panel (it would let anyone change the context)
+if (QP.get("kiosk")) { $("#btn-context").classList.add("hidden"); $("#ctx-panel").classList.add("hidden"); }
+window.addEventListener("hub", () => {
 });
 
 go("welcome");

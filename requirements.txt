@@ -1,7 +1,20 @@
-mediapipe>=0.10
+# Python 3.11. Install PyTorch first (CUDA build): pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+mediapipe==0.10.21          # Hands, Pose, Holistic, Face Mesh ("solutions" API, as in the labs)
 opencv-python
-numpy
+numpy<2                     # mediapipe 0.10.21 needs numpy 1.x
 dollarpy
-# Bluetooth: install ONE of these (see README)
-pybluez2      # classic Bluetooth discovery (bluetooth.discover_devices)
-# bleak       # Bluetooth Low Energy scanning, alternative
+ultralytics>=8.3            # YOLO11
+lap                         # ByteTrack
+scikit-learn
+pandas
+pyarrow<19                  # parquet datasets (versions >= 19 need numpy 2)
+scipy
+statsmodels
+matplotlib
+tabulate
+pillow
+dlib-bin                    # prebuilt dlib for face_recognition; then: pip install --no-deps face_recognition
+                            #   and: pip install git+https://github.com/ageitgey/face_recognition_models
+# Bluetooth (Lab 3): bleak works on Python 3.11 out of the box; pybluez2 needs a C++ compiler on 3.11
+bleak                       # BLE scanning with RSSI (BleakScanner.discover)
+# pybluez2                  # classic discovery (bluetooth.discover_devices), optional

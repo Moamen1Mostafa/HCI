@@ -287,7 +287,7 @@ body.hand-mode .hand-bar { display: grid; }
    ====================================================================== */
 .btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
 .sess-mid { display: flex; align-items: center; gap: 10px; }
-.emo-chip { background: var(--sage); color: var(--forest); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 600; text-transform: capitalize; }
+.emo-chip { background: var(--sage); color: var(--forest); border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
 .link-btn.danger, .danger { color: var(--danger); }
 .link-btn svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 
@@ -387,3 +387,11 @@ body.exp-on .ctx-fab { opacity: .35; }
 .exp-modal .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .exp-modal .checks label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .exp-modal .checks b { width: 100%; }
+/* heuristic-evaluation fixes */
+.ctx-banner .kind { writing-mode: horizontal-tb; transform: none; background: var(--sage); color: var(--forest); padding: 4px 8px;
+  border-radius: 6px; font-weight: 700; letter-spacing: .6px; flex-shrink: 0; }
+.ctx-banner.offer .kind { background: var(--terra-soft); color: var(--terracotta); }
+.segmented { display: inline-flex; border: 1.5px solid var(--forest); border-radius: 10px; overflow: hidden; }
+.segmented .seg { min-height: var(--btn-h); padding: 0 20px; font-weight: 600; color: var(--forest); display: inline-flex; align-items: center; gap: 8px; }
+.segmented .seg.on { background: var(--forest); color: #fff; }
+.mini input.ren { flex: 1; height: 36px; border: 1px solid var(--divider); border-radius: 8px; padding: 0 8px; font: 14px var(--sans); }
