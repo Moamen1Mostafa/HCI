@@ -27,3 +27,7 @@ ar_unity/Library/
 ar_unity/Temp/
 ar_unity/Logs/
 ar_unity/obj/
+# all datasets are downloaded / recorded locally (see datasets/README.md)
+datasets/*
+!datasets/README.md
+*.log

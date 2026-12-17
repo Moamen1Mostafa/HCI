@@ -1,0 +1,131 @@
+{
+  "dataset": "FER-2013 (official Training / PublicTest / PrivateTest split)",
+  "model": "EmotionCNN (services/emotion_model.py), trained from scratch",
+  "epochs": 60,
+  "best_epoch": 56,
+  "val_acc_best": 0.7047,
+  "test_tta": "horizontal flip averaging",
+  "train_time_s": 956,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "accuracy": 0.7177,
+  "macro_f1": 0.7111,
+  "n": 3589,
+  "per_class": {
+    "angry": {
+      "precision": 0.637,
+      "recall": 0.666,
+      "f1": 0.651,
+      "support": 491
+    },
+    "disgust": {
+      "precision": 0.864,
+      "recall": 0.691,
+      "f1": 0.768,
+      "support": 55
+    },
+    "fear": {
+      "precision": 0.584,
+      "recall": 0.527,
+      "f1": 0.554,
+      "support": 528
+    },
+    "happy": {
+      "precision": 0.903,
+      "recall": 0.893,
+      "f1": 0.898,
+      "support": 879
+    },
+    "sad": {
+      "precision": 0.6,
+      "recall": 0.577,
+      "f1": 0.588,
+      "support": 594
+    },
+    "surprise": {
+      "precision": 0.817,
+      "recall": 0.817,
+      "f1": 0.817,
+      "support": 416
+    },
+    "neutral": {
+      "precision": 0.665,
+      "recall": 0.743,
+      "f1": 0.702,
+      "support": 626
+    }
+  },
+  "confusion": [
+    [
+      327,
+      3,
+      45,
+      9,
+      58,
+      3,
+      46
+    ],
+    [
+      12,
+      38,
+      2,
+      1,
+      0,
+      1,
+      1
+    ],
+    [
+      64,
+      1,
+      278,
+      15,
+      84,
+      42,
+      44
+    ],
+    [
+      14,
+      0,
+      18,
+      785,
+      14,
+      16,
+      32
+    ],
+    [
+      52,
+      1,
+      68,
+      21,
+      343,
+      6,
+      103
+    ],
+    [
+      10,
+      0,
+      36,
+      15,
+      7,
+      340,
+      8
+    ],
+    [
+      34,
+      1,
+      29,
+      23,
+      66,
+      8,
+      465
+    ]
+  ],
+  "labels": [
+    "angry",
+    "disgust",
+    "fear",
+    "happy",
+    "sad",
+    "surprise",
+    "neutral"
+  ]
+}

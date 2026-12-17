@@ -68,7 +68,9 @@
   "gaze": {
     "dwell_ms": 1500,
     "screen_w": 1920,
-    "screen_h": 1080
+    "screen_h": 1080,
+    "screen_width_cm": 34.5,
+    "distance_cm": 60
   },
   "objects": {
     "conf": 0.35,

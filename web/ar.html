@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OLIVE / TABLE · AR</title>
+<!--
+  Web AR FALLBACK for rubric item 3 (the main deliverable is the Unity + Vuforia app in ar_unity/).
+  A-Frame + AR.js marker tracking: print docs/print/olive_table_card_print.png, open this page on the
+  laptop (http://localhost:8000/ar.html) and show the card's black marker to the webcam.
+  The dish follows the tablet: the hub sends the same "ar_show" item it sends to Unity.
+  ar.html?preview=1 shows the model without the camera (for testing / screenshots).
+-->
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.4.2/dist/aframe-master.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<style>
+  body { margin: 0; font-family: Inter, "Segoe UI", sans-serif; background: #f7f4ed; }
+  #hud { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 10; display: flex; gap: 14px; align-items: center;
+    background: rgba(255,254,250,.94); border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  #hud b { font: 400 22px Lora, Georgia, serif; color: #173e32; display: block; }
+  #hud small { color: #626b63; }
+  #hud .dot { width: 10px; height: 10px; border-radius: 50%; background: #c7c9c1; flex-shrink: 0; }
+  #hud .dot.ok { background: #3c8f5b; }
+  #brand { position: fixed; left: 16px; top: 14px; z-index: 10; color: #fff; font-weight: 600; letter-spacing: 3px; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div id="brand">OLIVE / TABLE · AR</div>
+<div id="hud"><span class="dot" id="hub-dot"></span><div><b id="dish">House burger</b><small id="why">Show the table card to the camera</small></div></div>
+
+<div id="scene-host"></div>
+<script>
+  // build the scene before A-Frame starts: AR (webcam + marker) or a plain 3D preview
+  const PREVIEW = new URLSearchParams(location.search).get("preview");
+  const inner = `<a-entity id="dish-root" position="0 0.05 0" animation="property: rotation; to: 0 360 0; loop: true; dur: 9000; easing: linear"></a-entity>
+    <a-text id="label" value="" align="center" color="#173e32" width="3" position="0 0.02 0.85" rotation="-90 0 0"></a-text>`;
+  document.getElementById("scene-host").innerHTML = PREVIEW
+    ? `<a-scene id="scene" background="color: #e4ebe3" vr-mode-ui="enabled: false" renderer="antialias: true">
+         <a-entity>${inner}</a-entity><a-entity light="type: ambient; intensity: 0.7"></a-entity>
+         <a-entity light="type: directional; intensity: 0.8" position="1 2 1"></a-entity>
+         <a-entity camera position="0 1.1 1.5" rotation="-32 0 0"></a-entity></a-scene>`
+    : `<a-scene id="scene" embedded vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; antialias: true"
+         arjs="sourceType: webcam; detectionMode: mono; patternRatio: 0.5; debugUIEnabled: false;">
+         <a-marker id="marker" type="pattern" url="ar/olive_marker.patt" smooth="true" smoothCount="5">${inner}</a-marker>
+         <a-entity camera></a-entity></a-scene>`;
+</script>
+
+<script>
+// ---- procedural dishes (same shapes as ar_unity/Assets/Scripts/FoodModelFactory.cs) ----
+const C = { bun: "#cc8540", patty: "#4d2917", cheese: "#fac233", lettuce: "#5ca840", tomato: "#d93326", plate: "#f8f5ee",
+  glass: "#d9ebf2", orange: "#ff9a1a", fry: "#fbcc59", red: "#bf1f1f", choco: "#59331f", cream: "#faf0dc", coffee: "#402112", terra: "#a54c35" };
+const cyl = (r, h, y, c, x = 0, z = 0, op = 1) => `<a-cylinder radius="${r}" height="${h}" position="${x} ${y} ${z}" color="${c}" opacity="${op}"></a-cylinder>`;
+const sph = (r, y, c, x = 0, z = 0, sy = 1) => `<a-sphere radius="${r}" position="${x} ${y} ${z}" scale="1 ${sy} 1" color="${c}"></a-sphere>`;
+const box = (w, h, d, y, c, x = 0, z = 0, rz = 0) => `<a-box width="${w}" height="${h}" depth="${d}" position="${x} ${y} ${z}" rotation="0 0 ${rz}" color="${c}"></a-box>`;
+const MODELS = {
+  burger: () => cyl(.42, .12, .1, C.bun) + cyl(.45, .1, .2, C.patty) + box(.75, .03, .75, .27, C.cheese) + cyl(.47, .03, .3, C.lettuce) + cyl(.37, .04, .34, C.tomato) + sph(.43, .4, C.bun, 0, 0, .5),
+  juice: () => cyl(.23, .62, .33, C.glass, 0, 0, .55) + cyl(.2, .5, .28, C.orange) + cyl(.11, .02, .66, C.orange, .18) + cyl(.015, .5, .6, C.terra, -.06, .04),
+  fries: () => box(.5, .36, .35, .2, C.red) + Array.from({ length: 12 }, (_, i) => box(.05, .36, .05, .45 + .04 * (i % 3), C.fry, -.22 + .04 * i, -.08 + .05 * (i % 4), -10 + 4 * (i % 6))).join(""),
+  icecream: () => cyl(.3, .25, .14, C.glass, 0, 0, .6) + sph(.17, .34, C.cream, -.1) + sph(.16, .34, C.choco, .13, .05) + sph(.05, .5, C.red, .02),
+  cake: () => cyl(.4, .2, .12, C.cream) + cyl(.41, .05, .25, C.choco) + cyl(.4, .1, .3, C.bun),
+  coffee: () => cyl(.2, .2, .12, C.plate) + cyl(.17, .01, .22, C.coffee) + `<a-torus radius="0.07" radius-tubular="0.015" position="0.24 0.13 0" color="${C.plate}"></a-torus>`,
+  bowl: () => sph(.45, .12, C.terra, 0, 0, .35) + cyl(.38, .03, .22, C.cheese) + Array.from({ length: 6 }, (_, i) => sph(.06, .26, C.patty, .25 * Math.cos(i), .25 * Math.sin(i))).join(""),
+  salad: () => sph(.45, .12, C.terra, 0, 0, .35) + cyl(.38, .03, .22, C.lettuce) + Array.from({ length: 6 }, (_, i) => sph(.06, .26, C.tomato, .25 * Math.cos(i), .25 * Math.sin(i))).join(""),
+  chicken: () => `<a-sphere radius="0.25" scale="1.6 0.9 1" position="0 0.17 0" color="${C.bun}"></a-sphere>` + cyl(.03, .25, .12, C.cream, .45),
+  pancakes: () => [0, 1, 2, 3].map((i) => cyl(.38, .05, .06 + .06 * i, C.bun)).join("") + box(.18, .04, .18, .32, C.cheese),
+};
+function show(p) {
+  const model = MODELS[p.model] ? p.model : "bowl";
+  document.getElementById("dish-root").innerHTML = cyl(.6, .02, .01, C.plate) + MODELS[model]();
+  document.getElementById("label").setAttribute("value", `${p.name}${p.price ? " · EGP " + p.price : ""}`);
+  document.getElementById("dish").textContent = p.name;
+  document.getElementById("why").textContent = `${p.price ? "EGP " + p.price + " · " : ""}${p.why || ""}`;
+}
+show({ name: "House burger", model: "burger", price: 280, why: "Show the table card to the camera" });
+
+// ---- hub connection: same item as the Unity app ----
+function connect() {
+  const ws = new WebSocket(`ws://${location.hostname || "localhost"}:8765`);
+  ws.onopen = () => document.getElementById("hub-dot").classList.add("ok");
+  ws.onclose = () => { document.getElementById("hub-dot").classList.remove("ok"); setTimeout(connect, 2000); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "ar_status" && m.payload) show(m.payload);
+  };
+}
+connect();
+</script>
+</body>
+</html>

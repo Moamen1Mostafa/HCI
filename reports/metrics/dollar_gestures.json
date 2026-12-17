@@ -1,0 +1,437 @@
+{
+  "task": "drawn hand gestures (circle, check, x, triangle, swipe_h, swipe_v)",
+  "recognizer": "dollarpy ($P point-cloud, as in Lab 5)",
+  "datasets": {
+    "$1 unistroke": "http://depts.washington.edu/acelab/proj/dollar/index.html",
+    "$N MMG": "http://depts.washington.edu/acelab/proj/dollar/ndollar.html"
+  },
+  "protocol": "user-independent: templates from training users (2 medium-speed samples per class per user), test on unseen users",
+  "train_templates_per_class": {
+    "circle": 14,
+    "check": 14,
+    "x": 42,
+    "triangle": 14,
+    "swipe_h": 28,
+    "swipe_v": 14
+  },
+  "test_samples_per_class": {
+    "circle": 30,
+    "check": 30,
+    "x": 90,
+    "triangle": 30,
+    "swipe_h": 60,
+    "swipe_v": 30
+  },
+  "A_phase2_generated": {
+    "accuracy": 0.963,
+    "macro_f1": 0.9503,
+    "n": 270,
+    "per_class": {
+      "circle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "check": {
+        "precision": 1.0,
+        "recall": 0.767,
+        "f1": 0.868,
+        "support": 30
+      },
+      "x": {
+        "precision": 1.0,
+        "recall": 0.978,
+        "f1": 0.989,
+        "support": 90
+      },
+      "triangle": {
+        "precision": 1.0,
+        "recall": 0.967,
+        "f1": 0.983,
+        "support": 30
+      },
+      "swipe_h": {
+        "precision": 0.984,
+        "recall": 1.0,
+        "f1": 0.992,
+        "support": 60
+      },
+      "swipe_v": {
+        "precision": 0.769,
+        "recall": 1.0,
+        "f1": 0.87,
+        "support": 30
+      }
+    },
+    "confusion": [
+      [
+        30,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        23,
+        0,
+        0,
+        0,
+        7
+      ],
+      [
+        0,
+        0,
+        88,
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        29,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    ],
+    "labels": [
+      "circle",
+      "check",
+      "x",
+      "triangle",
+      "swipe_h",
+      "swipe_v"
+    ],
+    "ms_per_gesture": 118.4,
+    "templates": 35
+  },
+  "B_dataset": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "n": 270,
+    "per_class": {
+      "circle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "check": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "x": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 90
+      },
+      "triangle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "swipe_h": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 60
+      },
+      "swipe_v": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      }
+    },
+    "confusion": [
+      [
+        30,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        30,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        90,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        30,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    ],
+    "labels": [
+      "circle",
+      "check",
+      "x",
+      "triangle",
+      "swipe_h",
+      "swipe_v"
+    ],
+    "ms_per_gesture": 421.4,
+    "templates": 126
+  },
+  "C_merged_all": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "n": 270,
+    "per_class": {
+      "circle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "check": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "x": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 90
+      },
+      "triangle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "swipe_h": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 60
+      },
+      "swipe_v": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      }
+    },
+    "confusion": [
+      [
+        30,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        30,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        90,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        30,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    ],
+    "labels": [
+      "circle",
+      "check",
+      "x",
+      "triangle",
+      "swipe_h",
+      "swipe_v"
+    ],
+    "ms_per_gesture": 526.9,
+    "templates": 161
+  },
+  "D_merged_live": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "n": 270,
+    "per_class": {
+      "circle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "check": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "x": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 90
+      },
+      "triangle": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      },
+      "swipe_h": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 60
+      },
+      "swipe_v": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 30
+      }
+    },
+    "confusion": [
+      [
+        30,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        30,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        90,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        30,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        30
+      ]
+    ],
+    "labels": [
+      "circle",
+      "check",
+      "x",
+      "triangle",
+      "swipe_h",
+      "swipe_v"
+    ],
+    "ms_per_gesture": 195.3,
+    "templates": 59
+  }
+}

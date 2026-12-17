@@ -1,0 +1,55 @@
+{
+  "method": "YOLO-tracked object centre trajectory -> dollarpy",
+  "sources": {
+    "circle": "$1 unistroke dataset (held-out users for test)",
+    "shake/lift": "generated parametric trajectories (different random seeds for train/test)",
+    "recorded": 0
+  },
+  "n_templates": 34,
+  "n_test": 90,
+  "accuracy": 1.0,
+  "macro_f1": 1.0,
+  "n": 90,
+  "per_class": {
+    "circle": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 30
+    },
+    "shake": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 30
+    },
+    "lift": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 30
+    }
+  },
+  "confusion": [
+    [
+      30,
+      0,
+      0
+    ],
+    [
+      0,
+      30,
+      0
+    ],
+    [
+      0,
+      0,
+      30
+    ]
+  ],
+  "labels": [
+    "circle",
+    "shake",
+    "lift"
+  ]
+}

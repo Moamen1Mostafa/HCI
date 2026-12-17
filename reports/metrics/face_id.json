@@ -1,0 +1,132 @@
+{
+  "method": "Haar cascade -> face_recognition 128-d encoding -> linear SVM + NN-distance unknown threshold",
+  "known_source": "LFW stand-in identities (team not enrolled yet)",
+  "n_known_people": 6,
+  "threshold": 0.46000000000000013,
+  "test_known_correct_rate": 0.9667,
+  "test_false_accept_rate": 0.0,
+  "closed_set_svm_accuracy": 0.9833,
+  "n_test_known": 60,
+  "n_test_unknown": 300,
+  "accuracy": 0.9944,
+  "macro_f1": 0.9844,
+  "n": 360,
+  "per_class": {
+    "lfw_1047": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    "lfw_1404": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    "lfw_1871": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.947,
+      "support": 10
+    },
+    "lfw_1892": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    "lfw_373": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 10
+    },
+    "lfw_5458": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.947,
+      "support": 10
+    },
+    "unknown": {
+      "precision": 0.993,
+      "recall": 1.0,
+      "f1": 0.997,
+      "support": 300
+    }
+  },
+  "confusion": [
+    [
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      9,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      10,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      9,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      300
+    ]
+  ],
+  "labels": [
+    "lfw_1047",
+    "lfw_1404",
+    "lfw_1871",
+    "lfw_1892",
+    "lfw_373",
+    "lfw_5458",
+    "unknown"
+  ]
+}

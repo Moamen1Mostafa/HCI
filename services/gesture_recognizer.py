@@ -31,11 +31,13 @@ import os
 
 from dollarpy import Point, Recognizer, Template
 
+from common.dollar import fast_recognizer
 from common.protocol import ROOT
 
 TEMPLATE_FILES = [
     os.path.join(ROOT, "templates", "default_templates.json"),
     os.path.join(ROOT, "templates", "recorded_templates.json"),
+    os.path.join(ROOT, "templates", "dollar_dataset_templates.json"),  # Phase IV: from the $1 + $N MMG datasets
 ]
 
 # Shape -> what it does in the UI
@@ -72,7 +74,7 @@ class GestureRecognizer:
         self.templates, self.counts = load_templates()
         if not self.templates:
             raise RuntimeError("No templates found. Run: python -m tools.make_templates")
-        self.recognizer = Recognizer(self.templates)
+        self.recognizer = fast_recognizer(self.templates)
         self.min_score = min_score
         print("[dollarpy] templates loaded:", ", ".join(f"{k}×{v}" for k, v in sorted(self.counts.items())))
 
