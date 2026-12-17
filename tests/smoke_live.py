@@ -58,6 +58,17 @@ class WS:
             n = struct.unpack(">Q", self._recv(8))[0]
         return json.loads(self._recv(n).decode())
 
+    def drain(self):
+        """Read and discard everything waiting (keeps the hub from dropping a client that never reads)."""
+        self.s.settimeout(0.05)
+        try:
+            while True:
+                self.read()
+        except (socket.timeout, TimeoutError):
+            pass
+        finally:
+            self.s.settimeout(5)
+
     def wait(self, pred, timeout=5.0):
         end = time.time() + timeout
         self.s.settimeout(0.5)

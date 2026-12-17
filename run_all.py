@@ -21,6 +21,7 @@ import time
 import webbrowser
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("PYTHONUNBUFFERED", "1")  # children print immediately (readable logs)
 ap = argparse.ArgumentParser()
 ap.add_argument("--no-camera", action="store_true")
 ap.add_argument("--no-gesture", action="store_true", help="camera on, but no hand-gesture service")

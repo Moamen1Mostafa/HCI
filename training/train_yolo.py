@@ -21,6 +21,41 @@ from training.metrics import save_metrics
 DATA = os.path.join(ROOT, "datasets", "yolo_restaurant", "data.yaml")
 
 
+def export_figures(run, figs):
+    """Copies Ultralytics' plots (PNG or SVG depending on the version) and draws our own curves from results.csv."""
+    for stem, out in [("results", "yolo_results"), ("confusion_matrix_normalized", "yolo_confusion"),
+                      ("BoxPR_curve", "yolo_pr_curve"), ("PR_curve", "yolo_pr_curve"), ("BoxF1_curve", "yolo_f1_curve")]:
+        for ext in (".png", ".svg"):
+            if os.path.exists(os.path.join(run, stem + ext)):
+                shutil.copy(os.path.join(run, stem + ext), os.path.join(figs, out + ext))
+    for f in ("val_batch0_pred.jpg", "val_batch1_pred.jpg", "val_batch0_labels.jpg"):
+        if os.path.exists(os.path.join(run, f)):
+            shutil.copy(os.path.join(run, f), os.path.join(figs, "yolo_" + f))
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import pandas as pd
+    r = pd.read_csv(os.path.join(run, "results.csv"))
+    r.columns = [c.strip() for c in r.columns]
+    fig, ax = plt.subplots(1, 3, figsize=(13, 3.6))
+    for c in ("train/box_loss", "train/cls_loss", "val/box_loss", "val/cls_loss"):
+        if c in r:
+            ax[0].plot(r["epoch"], r[c], label=c)
+    ax[0].set_title("Losses"); ax[0].legend(fontsize=8)
+    for c in ("metrics/precision(B)", "metrics/recall(B)"):
+        if c in r:
+            ax[1].plot(r["epoch"], r[c], label=c.split("/")[1])
+    ax[1].set_title("Precision / recall (val)"); ax[1].legend(fontsize=8)
+    for c in ("metrics/mAP50(B)", "metrics/mAP50-95(B)"):
+        if c in r:
+            ax[2].plot(r["epoch"], r[c], label=c.split("/")[1])
+    ax[2].set_title("mAP (val)"); ax[2].legend(fontsize=8)
+    for x in ax:
+        x.set_xlabel("epoch"); x.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(os.path.join(figs, "yolo_training_curves.png"), dpi=130)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=60)
@@ -36,10 +71,7 @@ def main():
     best = os.path.join(run, "weights", "best.pt")
     shutil.copy(best, os.path.join(ROOT, "models", "yolo_restaurant.pt"))
     figs = os.path.join(ROOT, "reports", "figures")
-    for f, out in [("results.png", "yolo_training_curves.png"), ("confusion_matrix_normalized.png", "yolo_confusion.png"),
-                   ("BoxPR_curve.png", "yolo_pr_curve.png"), ("PR_curve.png", "yolo_pr_curve.png"), ("val_batch0_pred.jpg", "yolo_val_predictions.jpg")]:
-        if os.path.exists(os.path.join(run, f)):
-            shutil.copy(os.path.join(run, f), os.path.join(figs, out))
+    export_figures(run, figs)
     # final validation of the best weights, per class
     m = YOLO(best)
     v = m.val(data=DATA, imgsz=a.imgsz, project=os.path.join(ROOT, "runs"), name="yolo_restaurant_val", exist_ok=True)

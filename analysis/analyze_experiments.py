@@ -234,7 +234,7 @@ def analyse(df, conds, outdir, figdir, synthetic=False):
         best = (wide.mean().idxmax() if hib else wide.mean().idxmin())
         dfs = f"{df1:.2f}, {df2:.2f}" if gg_txt else f"{int(df1)}, {int(df2)}"
         sent = (f"A one-way repeated-measures ANOVA showed {'a significant' if sig else 'no significant'} effect of "
-                f"interaction technique on {name.lower()}, F({dfs}) = {F_sm:.2f}, {fmt_p(p_use)}, "
+                f"interaction technique on {name if name.split()[0].isupper() else name.lower()}, F({dfs}) = {F_sm:.2f}, {fmt_p(p_use)}, "
                 f"η²p = {a['eta_p2']:.2f}{gg_txt} ({means}).")
         if sig:
             sent += f" {LABEL.get(best, best)} performed better on this measure."

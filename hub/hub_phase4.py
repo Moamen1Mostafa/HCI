@@ -335,6 +335,8 @@ class Phase4Mixin:
 
     def ui_demo_gaze_item(self, client, msg):
         self.ui_gaze_dwell(client, {"item_id": msg.get("item_id"), "ms": 2000})
+        self.env["gaze_item_t"] = time.time() + 11  # demo: keep the highlight ~15 s (live gaze refreshes it continuously)
+        self.recompute()
 
     # ================================================================ experiments
     def ui_exp_register(self, client, msg):

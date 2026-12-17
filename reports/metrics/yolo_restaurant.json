@@ -1,0 +1,52 @@
+{
+  "model": "Ultralytics YOLO11 (yolo11s.pt COCO-pretrained backbone, fine-tuned on our data)",
+  "dataset": "COCO 2017 restaurant subset (9 classes) + synthetic OLIVE table-card images (menu card)",
+  "epochs": 60,
+  "imgsz": 640,
+  "precision": 0.7133,
+  "recall": 0.5234,
+  "mAP50": 0.5668,
+  "mAP50-95": 0.4278,
+  "per_class": {
+    "cup": {
+      "mAP50": 0.639,
+      "mAP50-95": 0.49
+    },
+    "bottle": {
+      "mAP50": 0.584,
+      "mAP50-95": 0.411
+    },
+    "fork": {
+      "mAP50": 0.562,
+      "mAP50-95": 0.385
+    },
+    "knife": {
+      "mAP50": 0.458,
+      "mAP50-95": 0.301
+    },
+    "spoon": {
+      "mAP50": 0.377,
+      "mAP50-95": 0.246
+    },
+    "bowl": {
+      "mAP50": 0.584,
+      "mAP50-95": 0.432
+    },
+    "cell phone": {
+      "mAP50": 0.486,
+      "mAP50-95": 0.336
+    },
+    "sandwich": {
+      "mAP50": 0.493,
+      "mAP50-95": 0.344
+    },
+    "cake": {
+      "mAP50": 0.486,
+      "mAP50-95": 0.337
+    },
+    "menu card": {
+      "mAP50": 1.0,
+      "mAP50-95": 0.995
+    }
+  }
+}

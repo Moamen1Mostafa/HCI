@@ -136,7 +136,7 @@ def main():
     thr = float(np.percentile(energies, 10)) * 0.6 if energies else 1.0
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump({"labels": labels, "motion_threshold": thr, "joints": "11,12,13,14,15,16,17,18,19,20,23,24",
-               "templates": [{"label": l, "points": [[round(p.x, 1), round(p.y, 1), p.strokeId] for p in pts]} for l, pts, _ in train]},
+               "templates": [{"label": l, "points": [[round(p.x, 1), round(p.y, 1), p.stroke_id] for p in pts]} for l, pts, _ in train]},
               open(OUT, "w"), separators=(",", ":"))
     print(f"wrote {OUT} (motion threshold {thr:.2f})")
     save_metrics("har_skeleton", {"method": "MediaPipe Holistic pose -> 12 joints as separate strokes -> dollarpy (Lab 5)",

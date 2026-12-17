@@ -63,6 +63,13 @@ class HubClient:
         self.lock = threading.Lock()
         self.connected = threading.Event()
         threading.Thread(target=self._connect_loop, daemon=True).start()
+        threading.Thread(target=self._heartbeat, daemon=True).start()
+
+    def _heartbeat(self):
+        """Lets the hub show quiet services (e.g. gaze before calibration) as online."""
+        while True:
+            time.sleep(4)
+            self.send({"type": "heartbeat"})
 
     def _connect_loop(self):
         while True:

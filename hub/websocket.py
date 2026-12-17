@@ -15,6 +15,7 @@ import struct
 import threading
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+SEND_TIMEOUT = 3.0  # a client that stops reading (frozen tab, test script) is dropped instead of blocking the hub
 
 
 class WSClient:
@@ -29,6 +30,8 @@ class WSClient:
         self.send_text(json.dumps(msg, ensure_ascii=False))
 
     def send_text(self, text: str):
+        if not self.alive:
+            return
         payload = text.encode("utf-8")
         header = bytearray([0x81])  # FIN + text frame
         n = len(payload)
@@ -43,8 +46,8 @@ class WSClient:
         try:
             with self.lock:
                 self.conn.sendall(bytes(header) + payload)
-        except OSError:
-            self.alive = False
+        except OSError:  # includes socket.timeout: the client stopped reading
+            self.close()
 
     def _send_control(self, opcode, payload=b""):
         try:
@@ -57,7 +60,12 @@ class WSClient:
     def _recv_exact(self, n):
         data = b""
         while len(data) < n:
-            chunk = self.conn.recv(n - len(data))
+            try:
+                chunk = self.conn.recv(n - len(data))
+            except socket.timeout:
+                if not self.alive:
+                    raise ConnectionError("closed")
+                continue  # nothing to read yet: keep waiting (the timeout is only there for sends)
             if not chunk:
                 raise ConnectionError("closed")
             data += chunk
@@ -151,6 +159,7 @@ class WebSocketServer:
                 return
         except OSError:
             return
+        conn.settimeout(SEND_TIMEOUT)
         client = WSClient(conn, addr)
         self.on_connect(client)
         try:

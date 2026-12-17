@@ -529,6 +529,7 @@ function openSignin() {
 }
 
 function setInputMode(mode) {
+  send({ type: "activity", input_mode: mode === "gesture" && cameraOn() ? "gesture" : "touch" });
   if (mode === "gesture") {
     S.inputMode = "gesture";
     if (!cameraOn()) { S.inputMode = "touch"; toast("Camera service isn't running", "Touch works for everything. Start gesture_service to use hand control.", null, "warn"); }
@@ -665,7 +666,7 @@ function adaptiveHtml(c) {
   let h = "";
   if (a.offer_help) h += `<div class="warning adapt"><svg><use href="#i-info"/></svg><span>Need a hand? We're happy to help.</span>
       <button class="btn primary sm" data-target data-action="staff">Call staff</button>${a.suggest_touch ? `<button class="btn outline sm" data-target data-action="touch">Switch to touch</button>` : ""}</div>`;
-  if (a.help_tip) h += `<div class="warning tip"><svg><use href="#i-info"/></svg>${esc(a.help_tip)}</div>`;
+  if (a.help_tip && ["home", "menu", "review"].includes(S.screen)) h += `<div class="warning tip"><svg><use href="#i-info"/></svg>${esc(a.help_tip)}</div>`;
   return h;
 }
 function renderContent() {

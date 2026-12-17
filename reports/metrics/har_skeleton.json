@@ -1,0 +1,57 @@
+{
+  "method": "MediaPipe Holistic pose -> 12 joints as separate strokes -> dollarpy (Lab 5)",
+  "datasets": {
+    "KTH": "https://www.csc.kth.se/cvap/actions/",
+    "own": "D:\\Projects\\restaurant-hci\\datasets\\har"
+  },
+  "protocol": "person-independent: KTH people 1-16 give 2 clips per class as templates; other people are the test set; 2-second window per clip",
+  "n_templates": 96,
+  "n_test": 108,
+  "ms_per_clip": 281,
+  "accuracy": 0.8333,
+  "macro_f1": 0.8313,
+  "n": 108,
+  "per_class": {
+    "boxing": {
+      "precision": 0.844,
+      "recall": 0.75,
+      "f1": 0.794,
+      "support": 36
+    },
+    "clap": {
+      "precision": 0.829,
+      "recall": 0.944,
+      "f1": 0.883,
+      "support": 36
+    },
+    "wave": {
+      "precision": 0.829,
+      "recall": 0.806,
+      "f1": 0.817,
+      "support": 36
+    }
+  },
+  "confusion": [
+    [
+      27,
+      5,
+      4
+    ],
+    [
+      0,
+      34,
+      2
+    ],
+    [
+      5,
+      2,
+      29
+    ]
+  ],
+  "labels": [
+    "boxing",
+    "clap",
+    "wave"
+  ],
+  "motion_threshold": 4.640488596907052
+}
