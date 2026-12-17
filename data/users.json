@@ -1,0 +1,88 @@
+{
+  "_comment": "Map each phone's Bluetooth MAC address to a customer. Find a phone's MAC with: python -m services.bluetooth_service --list. The 'beacons' list holds devices that mean 'inside the restaurant' (e.g. a laptop/phone/ESP32 left at the counter).",
+  "beacons": [
+    {
+      "mac": "AA:BB:CC:DD:EE:00",
+      "name": "Restaurant beacon (counter)"
+    }
+  ],
+  "users": [
+    {
+      "mac": "AA:BB:CC:DD:EE:01",
+      "id": "U001",
+      "name": "Omar",
+      "language": "en",
+      "age_group": "adult",
+      "diet": [],
+      "favorites": [
+        "m1",
+        "d1"
+      ],
+      "points": 120,
+      "last_order": [
+        "m1",
+        "d1"
+      ]
+    },
+    {
+      "mac": "AA:BB:CC:DD:EE:02",
+      "id": "U002",
+      "name": "Nadia",
+      "language": "ar",
+      "age_group": "adult",
+      "diet": [
+        "vegetarian"
+      ],
+      "favorites": [
+        "s1",
+        "d2"
+      ],
+      "points": 40,
+      "last_order": [
+        "s1",
+        "d2"
+      ]
+    },
+    {
+      "mac": "AA:BB:CC:DD:EE:03",
+      "id": "U003",
+      "name": "Ziad",
+      "language": "en",
+      "age_group": "child",
+      "diet": [],
+      "favorites": [
+        "k1",
+        "ds2"
+      ],
+      "points": 260,
+      "last_order": [
+        "k1"
+      ]
+    }
+  ],
+  "rewards": [
+    {
+      "id": "r1",
+      "name": "A fresh orange juice, on us",
+      "short": "Fresh orange juice",
+      "cost": 100,
+      "emoji": "🍊",
+      "img": "orange_juice.jpg"
+    },
+    {
+      "id": "r2",
+      "name": "A dessert to look forward to",
+      "short": "Any dessert",
+      "cost": 200,
+      "emoji": "🍰"
+    },
+    {
+      "id": "r3",
+      "name": "Your next main, on the house",
+      "short": "Any main course",
+      "cost": 400,
+      "emoji": "🍔",
+      "img": "burger_card.jpg"
+    }
+  ]
+}

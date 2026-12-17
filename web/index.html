@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OLIVE / TABLE · Interactive Restaurant Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<!-- Icons (Lucide-style line icons, as in the Figma kit) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 3v7a3 3 0 0 0 3 3v8M7 3v7M10 3v7a3 3 0 0 1-3 3M19 21V3c-2.5 1-4 3.5-4 7v4h4"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-game" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6L2 15a3 3 0 0 0 5.4 1.9L9 15h6l1.6 1.9A3 3 0 0 0 22 15l-.7-6.4A4 4 0 0 0 17.3 5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m4 4 7 17 2.5-7.5L21 11z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-6 .1A4 4 0 0 0 4 12a4 4 0 0 0 2 6.4A4 4 0 0 0 12 18zM12 5a3 3 0 1 1 6 .1A4 4 0 0 1 20 12a4 4 0 0 1-2 6.4A4 4 0 0 1 12 18z"/></symbol>
+</svg>
+
+<div id="app">
+
+  <!-- ============ customer navigation (Figma: "Customer navigation") ============ -->
+  <header id="nav">
+    <div class="wordmark" data-target id="btn-home">OLIVE / TABLE</div>
+    <nav class="tabs">
+      <button class="tab" data-target data-go="menu"><svg><use href="#i-menu"/></svg>Menu</button>
+      <button class="tab" data-target data-go="rewards"><svg><use href="#i-gift"/></svg>Rewards</button>
+      <button class="tab" data-target data-go="games"><svg><use href="#i-game"/></svg>Games</button>
+    </nav>
+    <button class="btn primary" id="btn-cart" data-target><span id="cart-label">Order · 0 · EGP 0</span></button>
+  </header>
+
+  <!-- session bar -->
+  <div id="session">
+    <div class="sess-left"><b>Table 08</b><span class="slash">/</span><b id="sess-who">Welcome, guest</b></div>
+    <div class="sess-mid" id="sess-status">Camera off</div>
+    <button class="link-btn" data-target id="btn-help">Help / Call staff</button>
+  </div>
+
+  <div id="warnings"></div>
+
+  <main>
+    <!-- ===== S-01 Welcome ===== -->
+    <section id="s-welcome" class="screen">
+      <div class="hero">
+        <img src="img/hero.jpg" alt="A shared Mediterranean table">
+        <div class="hero-mark">OLIVE / TABLE</div>
+        <div class="hero-caption"><h2>Good food.<br>Good company.</h2><p>A little of the Mediterranean, a warm Egyptian welcome.</p></div>
+      </div>
+      <div class="welcome-side">
+        <div class="welcome-top">
+          <span class="status"><svg><use href="#i-check"/></svg>Table 08</span>
+          <button class="link-btn" data-target id="btn-lang">English / العربية</button>
+        </div>
+        <h1 id="welcome-title">A place at<br>the table.</h1>
+        <p class="lead" id="welcome-sub">Settle in. Explore our menu and make yourself at home.</p>
+        <button class="btn primary wide" data-target id="btn-start">Continue as guest</button>
+        <p class="fine" id="welcome-fine">No account or personal details needed to order or play.</p>
+        <hr>
+        <button class="btn outline wide" data-target id="btn-signin">Sign in with your phone</button>
+        <p class="fine center" id="signin-hint">Bring your registered phone close. We recognise it by Bluetooth.</p>
+        <div class="welcome-foot">
+          <button class="link-btn" data-target data-help>Help / Call staff · Table 08</button>
+          <p class="fine center" id="welcome-cam">Camera off · Hand control is always optional</p>
+          <p class="fine center hand-invite">✋ Raise an open palm to the camera to start with hand control</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== S-03 Home ===== -->
+    <section id="s-home" class="screen pad">
+      <h1 id="home-title">Make yourself at home.</h1>
+      <p class="lead" id="home-sub">Choose how you'd like to spend your time at the table.</p>
+      <div class="home-grid">
+        <div class="panel home-card">
+          <img src="img/home_burger.jpg" alt="">
+          <h2>Digital Menu</h2>
+          <p>Browse and order by touch. Simple, familiar, entirely yours.</p>
+          <div class="row">
+            <button class="btn primary grow" data-target data-go="menu" data-input="touch">Explore the menu</button>
+            <button class="btn outline" data-target data-go="menu" data-input="gesture"><svg><use href="#i-hand"/></svg>Hand control</button>
+          </div>
+        </div>
+        <div class="panel home-card games-card" id="home-games">
+          <div class="games-icon"><svg><use href="#i-game"/></svg></div>
+          <h2>Games</h2>
+          <p id="home-games-text">A moment of play on your phone. Bluetooth is needed to connect.</p>
+          <button class="btn outline wide" data-target data-go="games">Choose a game</button>
+        </div>
+      </div>
+      <div class="member-row">
+        <div class="panel member-card"><svg><use href="#i-user"/></svg><div><b id="member-name">Welcome, guest</b><small id="member-sub">No account needed</small></div></div>
+        <div class="member-text"><b id="member-line">A little treat for next time.</b><small id="member-line2">Rewards are optional. You can order and play without sharing personal details.</small></div>
+        <button class="btn outline" data-target data-go="rewards">Points &amp; rewards</button>
+      </div>
+      <div id="reorder-box" class="panel reorder hidden">
+        <div><small class="eyebrow">ORDER AGAIN</small><b id="reorder-names"></b></div>
+        <button class="btn primary" id="btn-reorder" data-target>Add to my order</button>
+      </div>
+    </section>
+
+    <!-- ===== S-06 / S-07 Menu ===== -->
+    <section id="s-menu" class="screen pad">
+      <div class="menu-intro">
+        <div><h1 id="cat-title"></h1><p class="lead" id="cat-sub"></p></div>
+        <div class="mode-controls" id="mode-controls"></div>
+      </div>
+      <div class="menu-body">
+        <nav id="cat-rail"></nav>
+        <div class="menu-grid-wrap" id="grid-wrap"><div id="featured"></div><div id="grid" class="grid"></div>
+          <label class="fine toggle"><input type="checkbox" id="show-all"> Show the full menu (items not served now are greyed out)</label></div>
+        <aside class="order-col">
+          <div class="panel order-panel">
+            <h2>Your order</h2>
+            <small class="muted" id="panel-meta">Table 08 · 0 items</small>
+            <div id="panel-lines"></div>
+            <div class="panel-total"><b>Total</b><b class="price-lg" id="panel-total">EGP 0</b></div>
+            <button class="btn primary wide" data-target data-go="review">Review order</button>
+            <small class="muted">Taxes &amp; service included. Payment is handled by staff.</small>
+          </div>
+          <small class="muted">Ask staff about allergens.</small>
+        </aside>
+      </div>
+      <div class="hand-bar" id="hand-bar">
+        <div class="panel pointer-card"><div class="pointer-icon"><svg><use href="#i-pointer"/></svg></div>
+          <div><b id="pointer-title">Pointing at nothing yet</b><small id="pointer-sub">Target only · no action committed</small></div></div>
+        <div class="hand-hints">Point at a card · Pinch + release to add<br>Pinch + swipe to browse · Draw ⭕ for your order · ❌ for Back<br>Hover never commits · Buttons &amp; categories also work by touch</div>
+        <button class="btn primary review-big" data-target data-go="review"><b id="hb-title">Review order · 0 items</b><span id="hb-sub">EGP 0 · Table 08</span></button>
+      </div>
+    </section>
+
+    <!-- ===== S-10 Review and confirm ===== -->
+    <section id="s-review" class="screen pad">
+      <div class="menu-intro">
+        <div><h1>Everything look good?</h1><p class="lead">Review your order before sending it to the kitchen.</p></div>
+        <button class="btn outline" data-target data-go="menu">Edit order</button>
+      </div>
+      <div class="review-grid">
+        <div>
+          <div class="panel">
+            <span class="status"><svg><use href="#i-check"/></svg><span id="rv-meta">Table 08 · 0 items</span></span>
+            <div id="review-lines"></div>
+            <b class="rv-total" id="review-total">Total · EGP 0</b>
+            <small class="muted">All taxes and service included. Payment is handled by staff.</small>
+          </div>
+          <p class="muted">For changes after submission, please ask a member of staff.</p>
+        </div>
+        <div>
+          <div class="panel">
+            <h2 class="serif-lg">Ready for the kitchen?</h2>
+            <p class="muted">One tap places this order. There is no payment step in this app.</p>
+            <button class="btn primary wide" id="btn-place" data-target>Place order</button>
+            <small class="muted">Touch: a single, untimed tap. No hold required.</small>
+          </div>
+          <div class="panel sage">
+            <b>Hand control alternative</b>
+            <small>At this review only: draw a ✔ check mark (pinch, draw, release) or pinch the Place order button. Ordinary hover will not submit.</small>
+            <span class="status"><svg><use href="#i-check"/></svg>Deliberate confirmation only</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== S-11 / S-12 Order received ===== -->
+    <section id="s-success" class="screen pad">
+      <div class="review-grid">
+        <div>
+          <div class="check-circle"><svg><use href="#i-tick"/></svg></div>
+          <h1>You're in good hands.</h1>
+          <p class="lead">Your order has been received by the restaurant.</p>
+          <span class="status"><svg><use href="#i-check"/></svg><span id="ok-chip">Received · Table 08</span></span>
+          <p class="muted">Our team will take it from here. If you need to change anything, please call staff.</p>
+          <div class="panel sage"><b id="ok-points-title">Points come a little later.</b><small id="ok-points">Bring your registered phone next time to collect points.</small></div>
+          <button class="btn outline wide" data-target id="btn-finish">Finish session / Sign out</button>
+        </div>
+        <div>
+          <div class="panel"><h2>Your order</h2><div id="ok-lines"></div><b class="rv-total" id="ok-total"></b>
+            <small class="muted">Payment is handled by staff. All taxes and service included.</small></div>
+          <div class="row"><button class="btn primary grow" data-target data-go="games">Explore games</button>
+            <button class="btn outline grow" data-target data-go="rewards">View rewards</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== S-13 / S-14 Rewards ===== -->
+    <section id="s-rewards" class="screen pad">
+      <h1>Something nice for you.</h1>
+      <p class="lead">Choose a little treat for your table.</p>
+      <div id="rewards-body"></div>
+    </section>
+
+    <!-- ===== S-15 / S-16 / S-17 Games ===== -->
+    <section id="s-games" class="screen pad">
+      <h1>Take a little play with you.</h1>
+      <p class="lead" id="games-sub">Connect your phone to this table session.</p>
+      <div id="games-body"></div>
+    </section>
+  </main>
+
+  <!-- ===== S-08 Item detail ===== -->
+  <div id="sheet" class="scrim hidden">
+    <div class="modal item-modal">
+      <div class="item-photo" id="sheet-photo"></div>
+      <div class="item-info">
+        <button class="icon-btn close" id="sheet-close" data-target aria-label="Close"><svg><use href="#i-x"/></svg></button>
+        <span class="tagline hidden" id="sheet-badge"></span>
+        <h2 class="serif-xl" id="sheet-name"></h2>
+        <p class="muted" id="sheet-desc"></p>
+        <b class="small-b">Ingredients</b>
+        <p class="muted small" id="sheet-ingr"></p>
+        <p class="allergen"><svg><use href="#i-info"/></svg>Ask staff about allergens</p>
+        <hr>
+        <div class="buy-row">
+          <b class="price-lg" id="sheet-price"></b>
+          <div class="stepper"><button data-target id="sheet-minus" aria-label="Less"><svg><use href="#i-minus"/></svg></button><b id="sheet-qty">1</b><button data-target id="sheet-plus" aria-label="More"><svg><use href="#i-plus"/></svg></button></div>
+        </div>
+        <button class="btn primary wide" id="sheet-add" data-target><svg><use href="#i-plus"/></svg><span id="sheet-add-text">Add to order</span></button>
+      </div>
+    </div>
+    <p class="preserved" id="sheet-preserved"></p>
+  </div>
+
+  <!-- ===== Redeem confirmation (S-14) ===== -->
+  <div id="redeem" class="scrim hidden">
+    <div class="modal small-modal">
+      <span class="status"><svg><use href="#i-check"/></svg>Confirm your choice</span>
+      <h2 class="serif-lg" id="rd-title"></h2>
+      <p class="muted" id="rd-text"></p>
+      <hr>
+      <b id="rd-after"></b>
+      <small class="muted">Your balance stays the same until redemption succeeds. A receipt will be available for staff.</small>
+      <button class="btn primary wide" data-target id="rd-yes">Redeem</button>
+      <button class="btn outline wide" data-target data-close="redeem">Keep my points</button>
+    </div>
+  </div>
+
+  <!-- ===== S-02a Sign in / S-02b Create account (Bluetooth user ID) ===== -->
+  <div id="signin" class="scrim hidden">
+    <div class="modal small-modal" style="width:min(560px,92vw)">
+      <button class="icon-btn close" data-close="signin" data-target aria-label="Close" style="top:22px;right:22px"><svg><use href="#i-x"/></svg></button>
+      <span class="status"><svg><use href="#i-bt"/></svg>Bluetooth · Table 08</span>
+      <h2 class="serif-lg" id="si-title">Sign in with your phone</h2>
+      <p class="muted" id="si-text">Turn on Bluetooth and open your phone's Bluetooth settings so it is visible. Phones near this table appear below.</p>
+      <div id="si-devices" style="width:100%"></div>
+      <div id="si-form" class="hidden" style="width:100%;display:flex;flex-direction:column;gap:14px">
+        <label class="form-field">Your name<input id="rg-name" maxlength="30" placeholder="e.g. Nour A."></label>
+        <label class="form-field">Language<select id="rg-lang"><option value="en">English</option><option value="ar">العربية</option></select></label>
+        <div class="checks"><label><input type="checkbox" id="rg-veg"> Vegetarian</label><label><input type="checkbox" id="rg-child"> Child account (with a parent)</label></div>
+        <small class="muted">We store your name, your phone's Bluetooth address and your points. Nothing else.</small>
+        <button class="btn primary wide" data-target id="rg-save">Create account</button>
+        <button class="btn outline wide" data-target id="rg-back">Back</button>
+      </div>
+      <p class="fine">Prefer not to? <button class="link-btn" data-target data-close="signin">Continue as guest</button></p>
+    </div>
+  </div>
+
+  <!-- ===== Help / gestures / call staff (S-18) ===== -->
+  <div id="help" class="scrim hidden">
+    <div class="modal help-modal">
+      <button class="icon-btn close" data-close="help" data-target aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      <h2 class="serif-lg">Help, gestures &amp; privacy</h2>
+      <div class="row"><button class="btn primary" data-target id="btn-staff">Call staff to Table 08</button>
+        <button class="btn outline" data-target id="btn-touch">Use touch instead</button></div>
+      <div class="help-grid">
+        <div><span>✋</span><b>Raise palm</b>Turn hand control on</div>
+        <div><span>👉</span><b>Point</b>Move the cursor. Hover never commits.</div>
+        <div><span>🤏</span><b>Pinch + release</b>Select / Add</div>
+        <div><span>↔️</span><b>Pinch + swipe sideways</b>Change category</div>
+        <div><span>↕️</span><b>Pinch + swipe up/down</b>Scroll dishes</div>
+        <div><span>⭕</span><b>Pinch + circle</b>Open your order</div>
+        <div><span>✔️</span><b>Pinch + check mark</b>Add / place order</div>
+        <div><span>❌</span><b>Pinch + X</b>Back / cancel</div>
+        <div><span>🔺</span><b>Pinch + triangle</b>Call staff</div>
+      </div>
+      <p class="fine">Camera frames are processed on this device and never stored. Every gesture has a touch button.</p>
+    </div>
+  </div>
+
+  <!-- context / demo panel -->
+  <button id="btn-context" class="ctx-fab" title="Context engine"><svg><use href="#i-brain"/></svg><span id="modules"></span></button>
+  <aside id="ctx-panel" class="hidden">
+    <h3>Context engine</h3>
+    <ul id="ctx-rules"></ul>
+    <h3>Demo controls</h3>
+    <label>Time of day <input type="range" id="demo-hour" min="0" max="23"> <b id="demo-hour-v"></b>
+      <button class="link-btn" id="demo-hour-real">Use real time</button></label>
+    <label>User (Bluetooth)
+      <select id="demo-user"><option value="">Nobody / guest</option>
+        <option value="U001">Omar (adult)</option><option value="U002">Nadia (Arabic, vegetarian)</option>
+        <option value="U003">Ziad (child)</option></select></label>
+    <label><input type="checkbox" id="demo-beacon"> Restaurant beacon in range</label>
+    <label><input type="checkbox" id="demo-person"> Person in front of camera</label>
+    <label><input type="checkbox" id="demo-hand"> Hand detected</label>
+    <label><input type="checkbox" id="demo-dark"> Low light</label>
+  </aside>
+
+  <div id="toasts"></div>
+  <canvas id="trail"></canvas>
+  <div id="cursor"><div class="ring"></div></div>
+  <div id="conn-lost" class="hidden">Connecting to the hub… start it with <code>python run_all.py</code></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

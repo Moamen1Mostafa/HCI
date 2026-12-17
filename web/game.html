@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OLIVE / TABLE · Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { overflow: auto; }
+  .phone { max-width: 430px; margin: 0 auto; padding: 22px 22px 40px; display: flex; flex-direction: column; gap: 16px; }
+  .phone h1 { font-size: 34px; }
+  .phone .btn { width: 100%; }
+  .bt-icon svg { width: 40px; height: 40px; color: var(--forest); stroke-width: 1.3; }
+  .steps b { display: block; margin: 8px 0; }
+  .arena { position: relative; height: 56vh; background: var(--surface); border: 1px solid var(--divider); border-radius: 16px; overflow: hidden; }
+  .arena .t { position: absolute; font-size: 58px; border: 0; background: none; }
+  .opt { text-align: left; justify-content: flex-start !important; }
+  .opt.right { background: var(--forest); color: #fff; } .opt.wrong { background: var(--terra-soft); border-color: var(--terracotta); color: var(--terracotta); }
+  .mem { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .mem button { aspect-ratio: 1; border-radius: 12px; background: var(--forest); font-size: 32px; color: transparent; }
+  .mem button.open, .mem button.done { background: var(--sage); color: inherit; }
+  .score { font: 400 28px var(--serif); color: var(--forest); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></symbol>
+  <symbol id="i-btoff" viewBox="0 0 24 24"><path d="m17 17-5 5V12l-5 5M2 2l20 20M14.5 9.5 17 7l-5-5v4.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+</svg>
+<div class="phone" id="view"></div>
+<script>
+/* Phone side of the game hand-off (Figma P-01, P-02, P-03).
+   The tablet's Bluetooth scan checks the restaurant beacon; the hub only accepts
+   this phone if the QR token is valid, unused, not expired and the beacon is in range. */
+const token = new URLSearchParams(location.search).get("t");
+const V = document.getElementById("view");
+const head = `<div class="wordmark">OLIVE / TABLE</div><span class="status" style="align-self:flex-start"><svg><use href="#i-check"/></svg>Table 08 · Game hand-off</span>`;
+let game = "trivia";
+
+function p01() {
+  V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-bt"/></svg></div><h1>A quick connection check.</h1>
+    <p class="lead" style="margin:0">Allow Bluetooth to connect this phone to the table's game session.</p>
+    <p class="fine">Keep your phone near Table 08. No personal details are needed.</p>
+    <button class="btn primary" id="allow">Allow Bluetooth</button><button class="btn outline" id="later">Not now</button>
+    <p class="fine">Demo session · No personal data needed. Your order stays on the table tablet.</p>`;
+  document.getElementById("allow").onclick = verify;
+  document.getElementById("later").onclick = () => { V.innerHTML = `${head}<h1>No problem.</h1><p class="lead">You can come back any time by scanning the code again.</p>`; };
+}
+
+function verify() {
+  V.innerHTML = `${head}<div class="panel"><span class="status"><svg><use href="#i-check"/></svg>Verifying</span>
+    <h2 style="margin-top:14px">Checking your connection…</h2><p class="muted">Looking for the restaurant's Bluetooth beacon at Table 08.</p></div>`;
+  const ws = new WebSocket(`ws://${location.hostname}:8765`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: "game_join", token }));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type !== "game_join_result") return;
+    ws.close();
+    if (m.ok) { game = m.game || game; p02(); } else p03(m);
+  };
+  ws.onerror = () => p03({ code: "network", error: "We can't reach the restaurant system. Connect to the restaurant Wi-Fi." });
+}
+
+function p02() {
+  V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-check"/></svg></div><h1>You're connected.</h1>
+    <p class="lead" style="margin:0">Verified at Table 08. Enjoy the game while your food is on its way.</p>
+    <button class="btn primary" id="open">Open game</button>`;
+  document.getElementById("open").onclick = () => ({ trivia, tap, memory }[game] || trivia)();
+}
+
+function p03(m) {
+  const steps = m.code === "beacon"
+    ? ["Make sure you're seated inside the restaurant.", "Keep your phone near Table 08.", "Return here and tap Try again."]
+    : m.code === "expired" || m.code === "used" ? ["Go back to the tablet.", "Tap New code.", "Scan the new code with your camera."]
+    : ["Connect to the restaurant Wi-Fi.", "Keep this page open.", "Tap Try again."];
+  V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-btoff"/></svg></div>
+    <span class="status warn" style="align-self:flex-start"><svg><use href="#i-alert"/></svg>${m.code === "beacon" ? "Beacon not found" : m.code === "network" ? "No connection" : "Code not valid"}</span>
+    <h1>Let's reconnect.</h1><p class="lead" style="margin:0">${m.error}</p>
+    <div class="panel steps">${steps.map((s, i) => `<b>${i + 1} · ${s}</b>`).join("")}</div>
+    <button class="btn primary" id="retry">Try again</button>
+    <p class="fine">Your restaurant order is unaffected. You can skip games and keep enjoying the table.</p>`;
+  document.getElementById("retry").onclick = () => (m.code === "expired" || m.code === "used" ? location.reload() : verify());
+}
+
+// ---------------- games ----------------
+const QS = [
+  ["Which country is koshari from?", ["Egypt", "Italy", "Turkey"], 0],
+  ["Hummus is mainly made from…", ["Lentils", "Chickpeas", "Fava beans"], 1],
+  ["Sumac gives fattoush a taste that is…", ["Sweet", "Smoky", "Lemony"], 2],
+  ["Hibiscus drink is also called…", ["Karkadeh", "Sahlab", "Sobia"], 0],
+  ["Om Ali is a…", ["Soup", "Dessert", "Salad"], 1],
+];
+function trivia(i = 0, score = 0) {
+  if (i === QS.length) return done(`${score} / ${QS.length} correct`);
+  const [q, opts, right] = QS[i];
+  V.innerHTML = `${head}<small class="muted">Table Trivia · Question ${i + 1} of ${QS.length}</small><h1>${q}</h1>
+    ${opts.map((o, k) => `<button class="btn outline opt" data-k="${k}">${o}</button>`).join("")}`;
+  V.querySelectorAll(".opt").forEach((b) => b.onclick = () => {
+    const k = +b.dataset.k;
+    b.classList.add(k === right ? "right" : "wrong");
+    V.querySelector(`[data-k="${right}"]`).classList.add("right");
+    setTimeout(() => trivia(i + 1, score + (k === right)), 900);
+  });
+}
+function tap() {
+  V.innerHTML = `${head}<div class="row" style="justify-content:space-between"><b>Tap the Tomato</b><span class="score" id="sc">0 · 20s</span></div><div class="arena" id="ar"><button class="t" id="t">🍅</button></div>`;
+  const ar = document.getElementById("ar"), t = document.getElementById("t"), sc = document.getElementById("sc");
+  let score = 0, left = 20;
+  const move = () => { t.style.left = Math.random() * (ar.clientWidth - 70) + "px"; t.style.top = Math.random() * (ar.clientHeight - 70) + "px"; };
+  t.onclick = () => { score++; move(); sc.textContent = `${score} · ${left}s`; };
+  move();
+  const timer = setInterval(() => { left--; sc.textContent = `${score} · ${left}s`; if (left <= 0) { clearInterval(timer); done(`${score} tomatoes tapped`); } }, 1000);
+}
+function memory() {
+  const em = ["🍔", "🍊", "🥗", "🫓", "🍹", "🍰", "🫒", "🍲"];
+  const cards = [...em, ...em].sort(() => Math.random() - 0.5);
+  let open = [], found = 0, moves = 0;
+  V.innerHTML = `${head}<div class="row" style="justify-content:space-between"><b>Kitchen Memory</b><span class="score" id="sc">0 moves</span></div>
+    <div class="mem">${cards.map((c, i) => `<button data-i="${i}">${c}</button>`).join("")}</div>`;
+  V.querySelectorAll(".mem button").forEach((b) => b.onclick = () => {
+    if (open.length === 2 || b.classList.contains("open") || b.classList.contains("done")) return;
+    b.classList.add("open"); open.push(b);
+    if (open.length === 2) {
+      moves++; document.getElementById("sc").textContent = `${moves} moves`;
+      const [a, c] = open;
+      setTimeout(() => {
+        if (a.textContent === c.textContent) { a.classList.add("done"); c.classList.add("done"); found++; }
+        a.classList.remove("open"); c.classList.remove("open"); open = [];
+        if (found === em.length) done(`All pairs in ${moves} moves`);
+      }, 700);
+    }
+  });
+}
+function done(result) {
+  V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-check"/></svg></div><h1>Well played!</h1><p class="score">${result}</p>
+    <p class="muted">Your food is on its way. Play again or put your phone down and enjoy the table.</p>
+    <button class="btn primary" id="again">Play again</button>`;
+  document.getElementById("again").onclick = () => ({ trivia, tap, memory }[game] || trivia)();
+}
+p01();
+</script>
+</body>
+</html>

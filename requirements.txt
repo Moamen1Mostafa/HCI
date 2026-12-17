@@ -1,0 +1,7 @@
+mediapipe>=0.10
+opencv-python
+numpy
+dollarpy
+# Bluetooth: install ONE of these (see README)
+pybluez2      # classic Bluetooth discovery (bluetooth.discover_devices)
+# bleak       # Bluetooth Low Energy scanning, alternative

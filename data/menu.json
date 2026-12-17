@@ -1,0 +1,428 @@
+{
+ "currency": "EGP",
+ "categories": [
+  {
+   "id": "breakfast",
+   "name": "Breakfast",
+   "ar": "الفطور",
+   "emoji": "🍳",
+   "title": "Good morning, table.",
+   "sub": "Slow mornings, warm plates."
+  },
+  {
+   "id": "small",
+   "name": "Small plates",
+   "ar": "مقبلات",
+   "emoji": "🫒",
+   "title": "To share, or not.",
+   "sub": "Small plates for a warm start."
+  },
+  {
+   "id": "mains",
+   "name": "Main courses",
+   "ar": "الأطباق الرئيسية",
+   "emoji": "🍽️",
+   "title": "From our kitchen.",
+   "sub": "Familiar flavours, generously made."
+  },
+  {
+   "id": "snacks",
+   "name": "Snacks",
+   "ar": "سناكس",
+   "emoji": "🍟",
+   "title": "A little something.",
+   "sub": "Quick bites, any time."
+  },
+  {
+   "id": "kids",
+   "name": "Kids",
+   "ar": "الأطفال",
+   "emoji": "🧒",
+   "title": "Little appetites.",
+   "sub": "Small portions, big smiles."
+  },
+  {
+   "id": "drinks",
+   "name": "Drinks",
+   "ar": "المشروبات",
+   "emoji": "🥤",
+   "title": "Something refreshing.",
+   "sub": "Freshly poured, made to enjoy."
+  },
+  {
+   "id": "desserts",
+   "name": "Desserts",
+   "ar": "الحلويات",
+   "emoji": "🍰",
+   "title": "Save room for sweet.",
+   "sub": "A little treat to finish."
+  }
+ ],
+ "items": [
+  {
+   "id": "b1",
+   "cat": "breakfast",
+   "name": "Foul & falafel plate",
+   "price": 85,
+   "emoji": "🧆",
+   "periods": [
+    "breakfast"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Slow-cooked fava beans, crisp falafel, tahini and baladi bread.",
+   "ingredients": "Fava beans, chickpeas, herbs, tahini, bread."
+  },
+  {
+   "id": "b2",
+   "cat": "breakfast",
+   "name": "Shakshuka",
+   "price": 110,
+   "emoji": "🍳",
+   "periods": [
+    "breakfast",
+    "lunch"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Eggs gently poached in a spiced tomato and pepper sauce.",
+   "ingredients": "Eggs, tomato, peppers, onion, cumin."
+  },
+  {
+   "id": "b3",
+   "cat": "breakfast",
+   "name": "Honey pancakes",
+   "price": 95,
+   "emoji": "🥞",
+   "periods": [
+    "breakfast"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Three fluffy pancakes with honey and berries.",
+   "ingredients": "Flour, eggs, milk, honey, berries."
+  },
+  {
+   "id": "s1",
+   "cat": "small",
+   "name": "Hummus & warm pita",
+   "price": 95,
+   "img": "hummus.jpg",
+   "emoji": "🫓",
+   "periods": [
+    "breakfast",
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Silky hummus, olive oil, pine nuts and paprika with warm pita.",
+   "ingredients": "Chickpeas, tahini, lemon, olive oil, pine nuts, pita."
+  },
+  {
+   "id": "s2",
+   "cat": "small",
+   "name": "Olives & feta",
+   "price": 85,
+   "img": "olives.jpg",
+   "emoji": "🫒",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Marinated olives and creamy feta with flatbread crisps.",
+   "ingredients": "Olives, feta, herbs, olive oil, flatbread."
+  },
+  {
+   "id": "m1",
+   "cat": "mains",
+   "name": "House burger",
+   "price": 280,
+   "img": "burger_card.jpg",
+   "detail_img": "burger.jpg",
+   "emoji": "🍔",
+   "badge": "House favourite",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "kid"
+   ],
+   "desc": "Grilled beef, tahini sauce, crisp greens and a toasted brioche bun.",
+   "ingredients": "Beef, brioche, cheese, lettuce, tomato, pickles, tahini sauce."
+  },
+  {
+   "id": "m2",
+   "cat": "mains",
+   "name": "Garden fattoush",
+   "price": 150,
+   "img": "fattoush.jpg",
+   "emoji": "🥗",
+   "available": false,
+   "periods": [
+    "lunch",
+    "dinner"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Cucumber, tomato, sumac and toasted pita. Bright, fresh, generous.",
+   "ingredients": "Cucumber, tomato, radish, onion, sumac, pita, olive oil."
+  },
+  {
+   "id": "m3",
+   "cat": "mains",
+   "name": "Grilled chicken",
+   "price": 260,
+   "emoji": "🍗",
+   "periods": [
+    "lunch",
+    "dinner"
+   ],
+   "tags": [],
+   "desc": "Half chicken marinated in lemon and garlic, with rice.",
+   "ingredients": "Chicken, lemon, garlic, rice, spices."
+  },
+  {
+   "id": "m4",
+   "cat": "mains",
+   "name": "Koshari bowl",
+   "price": 120,
+   "emoji": "🍲",
+   "periods": [
+    "lunch",
+    "dinner"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Rice, lentils and pasta with tomato sauce and crispy onions.",
+   "ingredients": "Rice, lentils, pasta, tomato, onion, chickpeas."
+  },
+  {
+   "id": "m5",
+   "cat": "mains",
+   "name": "Spicy kofta",
+   "price": 240,
+   "emoji": "🌶️",
+   "periods": [
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "spicy"
+   ],
+   "desc": "Charcoal-grilled kofta with chilli and grilled vegetables.",
+   "ingredients": "Minced beef, chilli, onion, parsley, vegetables."
+  },
+  {
+   "id": "n1",
+   "cat": "snacks",
+   "name": "Burger & fries",
+   "price": 190,
+   "img": "burger_fries.jpg",
+   "emoji": "🍔",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "kid"
+   ],
+   "desc": "A smaller burger with golden fries and garlic mayo.",
+   "ingredients": "Beef, bun, cheese, potatoes, garlic mayo."
+  },
+  {
+   "id": "n2",
+   "cat": "snacks",
+   "name": "Golden fries",
+   "price": 60,
+   "emoji": "🍟",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Crisp fries with sea salt.",
+   "ingredients": "Potatoes, salt, oil."
+  },
+  {
+   "id": "k1",
+   "cat": "kids",
+   "name": "Mini burger meal",
+   "price": 150,
+   "emoji": "🍔",
+   "periods": [
+    "lunch",
+    "dinner"
+   ],
+   "tags": [
+    "kid"
+   ],
+   "desc": "Small burger, fries and a juice box.",
+   "ingredients": "Beef, bun, potatoes, juice."
+  },
+  {
+   "id": "k2",
+   "cat": "kids",
+   "name": "Chicken nuggets",
+   "price": 120,
+   "emoji": "🐥",
+   "periods": [
+    "lunch",
+    "dinner"
+   ],
+   "tags": [
+    "kid"
+   ],
+   "desc": "Six nuggets with honey mustard.",
+   "ingredients": "Chicken, breadcrumbs, honey mustard."
+  },
+  {
+   "id": "d1",
+   "cat": "drinks",
+   "name": "Fresh orange juice",
+   "price": 90,
+   "img": "orange_juice.jpg",
+   "emoji": "🍊",
+   "periods": [
+    "breakfast",
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Freshly squeezed oranges. Nothing added, just sunshine in a glass.",
+   "ingredients": "Oranges."
+  },
+  {
+   "id": "d2",
+   "cat": "drinks",
+   "name": "Hibiscus cooler",
+   "price": 80,
+   "img": "hibiscus.jpg",
+   "emoji": "🍹",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Chilled hibiscus with citrus and ice.",
+   "ingredients": "Hibiscus, lemon, sugar, ice."
+  },
+  {
+   "id": "d3",
+   "cat": "drinks",
+   "name": "Mint lemonade",
+   "price": 70,
+   "emoji": "🍋",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Lemon, fresh mint and ice.",
+   "ingredients": "Lemon, mint, sugar, ice."
+  },
+  {
+   "id": "d4",
+   "cat": "drinks",
+   "name": "Turkish coffee",
+   "price": 50,
+   "emoji": "☕",
+   "periods": [
+    "breakfast",
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "caffeine"
+   ],
+   "desc": "Strong coffee, served with or without sugar.",
+   "ingredients": "Coffee, water, sugar."
+  },
+  {
+   "id": "d5",
+   "cat": "drinks",
+   "name": "Hot sahlab",
+   "price": 75,
+   "emoji": "🥛",
+   "periods": [
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Warm milk pudding drink with nuts and coconut.",
+   "ingredients": "Milk, sahlab, nuts, coconut."
+  },
+  {
+   "id": "ds1",
+   "cat": "desserts",
+   "name": "Om Ali",
+   "price": 95,
+   "emoji": "🥧",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian"
+   ],
+   "desc": "Baked pastry pudding with milk and nuts.",
+   "ingredients": "Puff pastry, milk, nuts, raisins."
+  },
+  {
+   "id": "ds2",
+   "cat": "desserts",
+   "name": "Chocolate sundae",
+   "price": 90,
+   "emoji": "🍨",
+   "periods": [
+    "lunch",
+    "dinner",
+    "late"
+   ],
+   "tags": [
+    "vegetarian",
+    "kid"
+   ],
+   "desc": "Vanilla ice cream with warm chocolate sauce.",
+   "ingredients": "Ice cream, chocolate, cream."
+  }
+ ]
+}
