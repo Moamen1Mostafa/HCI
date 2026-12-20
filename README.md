@@ -2,6 +2,8 @@
 
 CS484 HCI, Fall 2026, MSA University · Phases II–IV
 
+> **New here? Read [`START_HERE.md`](START_HERE.md).** Run `./start.sh` to start everything and `./check.sh` to see what's done.
+
 A restaurant-table tablet where customers order by **touch** or by **hand gestures**; the project compares the two techniques. The screen adapts to its context:
 - who is at the table (face ID or Bluetooth phone)
 - the time of day
@@ -23,9 +25,9 @@ A **Unity + Vuforia AR** app shows the dishes in 3D on the printed table card. S
 | 3 | Display AR object | 2 | `ar_unity/` (Unity 2021.3 + Vuforia 10.12, C# `TcpClient` on port 5000); fallback `web/ar.html` | see `ar_unity/README.md` |
 | 4 | YOLO detection & tracking | 1 | `training/train_yolo.py` → `models/yolo_restaurant.pt`; `services/object_service.py` (ByteTrack) | mAP50 0.567 (10 classes) |
 | 5 | $1 actions for objects and skeleton | 1 | `services/action_service.py` (Holistic joints as strokes), `object_service.py` (track trajectories), `$1`/`$N` gesture templates | 83.3 % skeleton (unseen people), 100 % drawn gestures (unseen users) |
-| 6 | User ID by face identification | 1 | `training/train_face.py`, `services/face_service.py`, `tools/enroll_face.py` | 96.7 % known identified, 0 % false accepts |
+| 6 | User ID by face identification | 1 | `training/train_face.py`, `services/face_service.py`, `tools/enroll_face.py` | 5 team members: 97.6 % identified, 0 % false accepts |
 | 7 | Facial expression + adaptive UI | 1 | `training/train_emotion.py` → our CNN, `services/emotion_service.py`, rules in `hub/adaptive.py` | 71.8 % on FER-2013 PrivateTest |
-| 8 | Gaze heatmap + adaptive UI | 2 | calibration `web/gaze.js` → `services/gaze_service.py` (per-user ridge / CNN), `tools/gaze_heatmap.py`, staff **Attention** | error shown after each calibration |
+| 8 | Gaze heatmap + adaptive UI | 2 | calibration `web/gaze.js` → `services/gaze_service.py` (per-user ridge / CNN), `tools/gaze_heatmap.py`, staff **Attention** | CNN 119 px / 2.3° (ridge 287 px / 5.5°) |
 | 9 | Experiments with 5 users | 1 | tablet **Experiment mode** (`web/experiment.js`), `experiments/` (protocol, consent, script, checklist) | run by the team |
 | 10 | Results with ANOVA | 2 | `analysis/analyze_experiments.py` → `reports/experiment_results.md` | pipeline tested |
 | 11 | Heuristic evaluation | 1 | `reports/heuristic_evaluation.md` (+ fixes in code) | done |

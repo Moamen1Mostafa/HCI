@@ -1,73 +1,57 @@
 {
   "method": "Haar cascade -> face_recognition 128-d encoding -> linear SVM + NN-distance unknown threshold",
-  "known_source": "LFW stand-in identities (team not enrolled yet)",
-  "n_known_people": 6,
-  "threshold": 0.46000000000000013,
-  "test_known_correct_rate": 0.9667,
+  "known_source": "team enrolment (datasets/faces)",
+  "n_known_people": 5,
+  "threshold": 0.39000000000000007,
+  "test_known_correct_rate": 0.9756,
   "test_false_accept_rate": 0.0,
-  "closed_set_svm_accuracy": 0.9833,
-  "n_test_known": 60,
+  "closed_set_svm_accuracy": 1.0,
+  "n_test_known": 41,
   "n_test_unknown": 300,
-  "accuracy": 0.9944,
-  "macro_f1": 0.9844,
-  "n": 360,
+  "accuracy": 0.9971,
+  "macro_f1": 0.9885,
+  "n": 341,
   "per_class": {
-    "lfw_1047": {
+    "Ashraf": {
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 10
+      "support": 8
     },
-    "lfw_1404": {
+    "Eyad": {
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 10
+      "support": 8
     },
-    "lfw_1871": {
+    "Marslino": {
       "precision": 1.0,
-      "recall": 0.9,
-      "f1": 0.947,
-      "support": 10
+      "recall": 0.875,
+      "f1": 0.933,
+      "support": 8
     },
-    "lfw_1892": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
-      "support": 10
-    },
-    "lfw_373": {
+    "Moamen": {
       "precision": 1.0,
       "recall": 1.0,
       "f1": 1.0,
-      "support": 10
+      "support": 9
     },
-    "lfw_5458": {
+    "Nadeem": {
       "precision": 1.0,
-      "recall": 0.9,
-      "f1": 0.947,
-      "support": 10
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 8
     },
     "unknown": {
-      "precision": 0.993,
+      "precision": 0.997,
       "recall": 1.0,
-      "f1": 0.997,
+      "f1": 0.998,
       "support": 300
     }
   },
   "confusion": [
     [
-      10,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    [
-      0,
-      10,
+      8,
       0,
       0,
       0,
@@ -76,9 +60,16 @@
     ],
     [
       0,
+      8,
       0,
-      9,
       0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      7,
       0,
       0,
       1
@@ -87,31 +78,19 @@
       0,
       0,
       0,
-      10,
-      0,
-      0,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      10,
-      0,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
       9,
-      1
+      0,
+      0
     ],
     [
       0,
+      0,
+      0,
+      0,
+      8,
+      0
+    ],
+    [
       0,
       0,
       0,
@@ -121,12 +100,11 @@
     ]
   ],
   "labels": [
-    "lfw_1047",
-    "lfw_1404",
-    "lfw_1871",
-    "lfw_1892",
-    "lfw_373",
-    "lfw_5458",
+    "Ashraf",
+    "Eyad",
+    "Marslino",
+    "Moamen",
+    "Nadeem",
     "unknown"
   ]
 }

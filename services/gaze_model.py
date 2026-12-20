@@ -137,6 +137,25 @@ class CNNGaze:
         self.net.eval()
         return self
 
+    # The network class is defined inside _net(), so pickle can't save it directly:
+    # save its weights instead and rebuild the network when the model is loaded.
+    def __getstate__(self):
+        state = {k: v for k, v in self.__dict__.items() if k != "net"}
+        if "net" in self.__dict__:
+            state["net_weights"] = {k: v.cpu() for k, v in self.net.state_dict().items()}
+            state["dev"] = "cpu"
+        return state
+
+    def __setstate__(self, state):
+        weights = state.pop("net_weights", None)
+        self.__dict__.update(state)
+        if weights is not None:
+            import torch
+            self.dev = "cuda" if torch.cuda.is_available() else "cpu"
+            self.net = self._net().to(self.dev)
+            self.net.load_state_dict(weights)
+            self.net.eval()
+
     def predict(self, eyes, geo):
         import torch
         with torch.no_grad():

@@ -17,7 +17,7 @@ python -m training.download_datasets      # -> datasets/raw/
 | Object actions | $1 "circle" samples + generated shake / lift trajectories + our recordings | as above; `tools/record_object_actions.py` | — | `training/train_object_actions.py` |
 | Skeleton actions | **KTH Human Actions** (Schuldt, Laptev & Caputo, ICPR 2004): handwaving, handclapping, boxing | csc.kth.se/cvap/actions/ | free for research / education (cite the paper) | 25 people × 4 scenarios; people 1–16 templates, 17–25 test |
 | Skeleton actions | our clips per class | `tools/record_har.py` → `datasets/har/<class>/<person>_<n>.mp4` | ours | merged with KTH |
-| Face ID, "unknown" class | **LFW**, Labeled Faces in the Wild (Huang et al., 2007) | vis-www.cs.umass.edu/lfw (parquet mirror: huggingface.co/datasets/logasja/lfw) | research use | strangers for threshold tuning and testing; stand-in identities until the team enrols |
+| Face ID, "unknown" class | **LFW**, Labeled Faces in the Wild (Huang et al., 2007) | vis-www.cs.umass.edu/lfw (parquet mirror: huggingface.co/datasets/logasja/lfw) | research use | strangers for threshold tuning and testing; strangers only; the known people are our 5 enrolled team members |
 | Face ID, known people | our team's enrolment photos | `tools/enroll_face.py` → `datasets/faces/<name>/` | ours (consent) | deleted after training with `--purge-photos`; only encodings are kept |
 | Gaze | our calibration recordings (eye crops + screen points) | tablet calibration screen → `datasets/gaze/*.npz` | ours | per-user models; can be pooled into a general model |
 | Gaze heatmap example | `labs/data-6.csv` (Lab 7), 48,993 `x, y` points on a 1440×900 screen | course lab files | course material | rendered with `tools/gaze_heatmap.py` |

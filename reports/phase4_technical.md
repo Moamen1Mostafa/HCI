@@ -13,9 +13,9 @@ The project compares two **interaction techniques for ordering at a restaurant t
 | 3 | Display AR object (2) | Unity 2021.3 + Vuforia 10.12 image target (table card) ← C# `TcpClient` ← hub port 5000; web AR.js fallback | our table card, procedural 3D dishes | socket tested |
 | 4 | YOLO detection & tracking (1) | **YOLO11s fine-tuned** + ByteTrack | COCO-2017 restaurant subset (9 classes) + our synthetic table-card class | mAP50 **0.567**, mAP50-95 0.428 |
 | 5 | $1 for objects and skeleton (1) | dollarpy ($P). Skeleton: Holistic joints as strokes (Lab 5). Objects: YOLO track trajectories. Drawn gestures: $1/$N datasets | KTH actions; $1 Unistroke + $N MMG | skeleton **83.3 %** (unseen people), drawn gestures **100 %** (unseen users), object trajectories 100 % |
-| 6 | Face identification (1) | Haar → `face_recognition` 128-d encoding → **our SVM + rejection threshold** | team enrolment / LFW | known correct **96.7 %**, strangers accepted **0 %** |
+| 6 | Face identification (1) | Haar → `face_recognition` 128-d encoding → **our SVM + rejection threshold** | our 5 team members (205 photos) + LFW strangers | known correct **97.6 %**, strangers accepted **0 %** |
 | 7 | Facial expression + adaptive UI (1) | **our CNN trained from scratch** | FER-2013 | **71.8 %** on PrivateTest |
-| 8 | Gaze heatmap + adaptive UI (2) | calibration → **per-user ridge / CNN regressor** (sho-87 method) → dwell, heatmaps | own calibration recordings | measured per calibration (pixels / degrees) |
+| 8 | Gaze heatmap + adaptive UI (2) | calibration → **per-user ridge / CNN regressor** (sho-87 method) → dwell, heatmaps | own calibration recordings | CNN **119 px / 2.3°** (ridge 287 px / 5.5°) on held-out points |
 | 9 | Record experiments, 5 users (1) | Experiment mode: counterbalanced tasks, automatic logging, SUS / UES-SF / satisfaction | real sessions (to be run) | pipeline tested |
 | 10 | Results with ANOVA (2) | `analysis/analyze_experiments.py`: RM-ANOVA, Shapiro, Mauchly/GG, η²p, Bonferroni | experiment logs | pipeline tested on synthetic data (deleted) |
 | 11 | Heuristic evaluation (1) | Nielsen's 10 heuristics + the Lab 2 usability rules | 25 screenshots | `reports/heuristic_evaluation.md` |
@@ -193,17 +193,21 @@ Every recognised action is sent as `{"type":"action","source":"skeleton|object",
 - **Data:**
   - Team members enrol with `tools/enroll_face.py --name <Name>`, which takes 40 photos with prompts to turn the head, come closer, smile and so on.
   - Strangers come from **LFW** (Labeled Faces in the Wild). They are split by person, half for threshold tuning and half for testing.
-  - Until the team enrols, 6 LFW people with many photos stand in as the "known" customers, so the pipeline could be trained and measured.
+  - **Our team:** 5 members (Ashraf, Eyad, Marslino, Moamen, Nadeem), 40–45 photos each, 205 photos in total.
+- **Data cleaning:** before the final training, we grouped all enrolment photos by face similarity (agglomerative clustering on the encodings). This showed that 52 photos in two members' folders actually showed a third member, who had been in front of the camera during their enrolment. The confusion matrix showed the same thing: one member was recognised only 43 % of the time. After the misfiled photos were removed, every folder contained one person.
 - **Split:** known faces 60 / 20 / 20 % train / val / test.
-- **Result (current model):** threshold 0.46.
-  - **96.7 %** of known test faces identified correctly
+- **Result (final model, 5 team members):** threshold 0.39.
+  - **97.6 %** of known test faces identified correctly (40 of 41); the one miss was rejected as "unknown", never given the wrong name
   - **0 %** of 300 stranger faces accepted (false-accept rate)
-  - closed-set SVM accuracy 98.3 %
-  - overall 99.4 % on 360 test faces
+  - closed-set SVM accuracy 100 %
+  - overall 99.7 % on 341 test faces, macro-F1 0.989
+  - Per person (test recall): Ashraf 8/8, Eyad 8/8, Marslino 7/8, Moamen 9/9, Nadeem 8/8
   - Figure: `face_id_confusion.png`
 - **Live** (`services/face_service.py`): a name is sent only after 3 consecutive identical results. The hub maps the face label to the user account (`users.face_label`), and Face ID and Bluetooth both feed the scenario.
 - **Register from the tablet:** *My profile → Register my face* collects 20 different encodings and adds them to the model straight away.
 - **Privacy:** only encodings are stored, never photos (`train_face.py --purge-photos` deletes the enrolment photos after training). *Delete my account* also deletes the face encodings, and the UI explains all of this.
+- **Live test:** each team member was greeted by name on the tablet ("Welcome back, <name>. We recognised your face.").
+- **Limitation:** there is no anti-spoofing. A photo of an enrolled person shown on a phone screen is also accepted, which we confirmed while testing. A liveness check (blink detection or depth sensing) would be future work.
 
 ## 7 · Facial expression monitoring + adaptive interface (1 mark) — trained
 
@@ -239,7 +243,18 @@ Every recognised action is sent as `{"type":"action","source":"skeleton|object",
 4. **Evaluation:** 4 whole calibration *points* are held out (not random frames, which would leak). The error is reported in **pixels and degrees of visual angle** (15.6" screen at 60 cm). The better model is kept and retrained on all points, then saved to `models/gaze_<user>.pkl`. Samples are saved in `datasets/gaze/` so a general model can be trained on everyone's data.
 5. **Live:** about 20 gaze points per second, smoothed. The hub writes **every point to `experiments/gaze/<pid>_<condition>_<task>.csv` as "x, y" pixels**, the same format as `labs/data-6.csv`.
 
-*Numbers: these come from real calibrations. Nobody was in front of the camera while this was built, so run a calibration and the result appears on screen and in `reports/metrics/gaze_<user>_<time>.json`.* The training code was tested end to end on real Face Mesh features.
+**Result** (team member Ashraf, MacBook screen 1710 × 986 px, about 60 cm away; `reports/metrics/gaze_Ashraf_20261218-140244.json`):
+
+| Model | Mean error on the 4 held-out points | |
+|---|---|---|
+| Ridge regression (geometric features) | 287 px | 5.5° |
+| **CNN (eye crops + geometric features)** | **119 px** | **2.3°** |
+
+- 816 samples from 21 calibration points: 660 for training, 156 (4 whole points) for testing.
+- The CNN is 2.4× more accurate than the ridge baseline, so it was kept and retrained on all points.
+- 2.3° is within the usual range for webcam eye tracking (about 2–5°). It is accurate enough to tell which dish card someone is looking at, but not which word.
+- Degrees assume a 34.5 cm wide screen at 60 cm (`config.json`).
+- Each person calibrates for themselves, so the model is per user.
 
 **Heatmaps:**
 - `tools/gaze_heatmap.py` uses a Gaussian kernel plus a JET colour map over a screenshot of the menu (`web/img/menu_screenshot.png`), per file, per participant or per condition (`--by-condition`).

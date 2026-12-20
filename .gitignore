@@ -31,3 +31,4 @@ ar_unity/obj/
 datasets/*
 !datasets/README.md
 *.log
+.DS_Store
