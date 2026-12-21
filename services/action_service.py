@@ -45,11 +45,18 @@ class ActionService:
         src = FrameSource(camera=self.args.camera, name="actions")
         win = collections.deque()
         t_check, last_label, t_sent, shown = 0, None, 0, ("", 0)
+        # A movement counts only when the same action is recognised in this many checks in a row
+        # (0.5 s apart, i.e. ~1 s of consistent movement): random arm movements rarely stay consistent.
+        confirm, streak = self.cfg.get("confirm_windows", 3), 0
+        period, t_frame = 1.0 / self.cfg.get("rate_hz", 15), 0  # 15 fps is plenty for 2-second movements
         while True:
             ok, frame = src.read()
             if not ok:
                 continue
             now = time.time()
+            if now - t_frame < period:
+                continue
+            t_frame = now
             frame = cv2.flip(frame, 1)
             joints, res = frame_joints(self.holistic, frame)
             win.append((now, joints))
@@ -62,7 +69,8 @@ class ActionService:
                 if energy >= self.motion_thr:
                     name, score = self.rec.recognize(to_points(seq))
                     if name and score >= self.cfg["min_score"]:
-                        if name == last_label and now - t_sent > 3:
+                        streak = streak + 1 if name == last_label else 1
+                        if streak >= confirm and now - t_sent > 3:
                             print(f"[actions] {name} (score {score:.2f}, motion {energy:.1f})")
                             self.hub.send({"type": "action", "source": "skeleton", "name": name, "score": round(score, 3)})
                             t_sent, shown = now, (name, now)

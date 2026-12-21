@@ -40,7 +40,15 @@ class ObjectService:
         if not os.path.exists(w):
             raise SystemExit(f"{w} not found. Train it: python -m training.train_yolo")
         self.model = YOLO(w)
-        print(f"[objects] our YOLO model: {w}  classes: {list(self.model.names.values())}")
+        # Run YOLO on the GPU (Apple MPS / CUDA) when there is one: about 5x faster than the CPU here
+        # (21 vs 116 ms a frame) and it leaves the CPU to hand tracking, so the cursor does not lag.
+        import torch
+        torch.set_num_threads(2)  # never let YOLO take every CPU core
+        dev = cfg.get("device", "auto")
+        if dev == "auto":
+            dev = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = dev
+        print(f"[objects] our YOLO model: {w}  classes: {list(self.model.names.values())}  device: {dev}")
         self.rec = None
         if os.path.exists(TEMPLATES):
             d = json.load(open(TEMPLATES))
@@ -79,7 +87,7 @@ class ObjectService:
                 continue
             t_last = now
             frame = cv2.flip(frame, 1)
-            res = self.model.track(frame, persist=True, conf=self.cfg["conf"], verbose=False, tracker="bytetrack.yaml")[0]
+            res = self.model.track(frame, persist=True, conf=self.cfg["conf"], verbose=False, tracker="bytetrack.yaml", device=self.device)[0]
             H, W = frame.shape[:2]
             objs, counts = [], {}
             boxes = res.boxes

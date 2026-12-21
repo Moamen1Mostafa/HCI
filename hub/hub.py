@@ -212,6 +212,7 @@ class Hub(Phase4Mixin):
             if changed:
                 self.recompute()
         elif t in ("cursor", "click", "gesture", "palm"):
+            self.last_hand_ui = time.time()  # hand control in use (hub_phase4 then ignores body actions)
             self.broadcast(msg)  # forwarded straight to the tablet
             if t == "gesture":
                 print(f"[hub] gesture: {msg.get('name')} ({msg.get('score', 0):.2f})")

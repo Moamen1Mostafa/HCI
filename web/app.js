@@ -683,7 +683,11 @@ function drawTrail() {
   g2.beginPath(); S.trail.forEach(([x, y], i) => (i ? g2.lineTo(x, y) : g2.moveTo(x, y))); g2.stroke();
 }
 setInterval(() => {
-  if (S.handControl && performance.now() - S.lastCursor > 1500) { $("#cursor").classList.remove("on"); setHover(null); releasePinch(); }
+  if (S.handControl && performance.now() - S.lastCursor > 1500) {
+    // the hand left (maybe mid-pinch, which sends no "released" update): reset the cursor, pinch and trail
+    $("#cursor").classList.remove("on", "pinch"); setHover(null); releasePinch(); S.pinching = false;
+    if (S.trail.length) { S.trail = []; drawTrail(); }
+  }
   if (S.game && S.screen === "games") tickQR();
   if (S.ctx && S.menu && steadyDue()) render();   // a held-back change is due and nobody is pointing or touching
 }, 500);
@@ -795,7 +799,8 @@ function renderNotices(c, simplify) {
   if (n.help) out.push(`<div class="note adapt"><svg><use href="#i-info"/></svg><span>Need a hand? We're happy to help.</span>
       <button class="btn primary sm" data-target data-action="staff">Call staff</button>${n.help.touch ? `<button class="btn outline sm" data-target data-action="touch">Switch to touch</button>` : ""}</div>`);
   if (n.tip && ["home", "menu", "review"].includes(S.screen)) out.push(`<div class="note tip"><svg><use href="#i-info"/></svg><span>${esc(n.tip)}</span></div>`);
-  if (["home", "menu"].includes(S.screen)) {
+  // offers also show after ordering ("Order received"): "Another drink?", "Play while you wait"
+  if (["home", "menu", "success"].includes(S.screen)) {
     const list = n.content.filter((x) => x.kind !== "tip" || !n.help).slice(0, simplify ? 1 : 2);
     for (const x of list) {
       const items = x.item_ids.map(itemById).filter(Boolean);

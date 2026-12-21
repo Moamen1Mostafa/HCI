@@ -29,6 +29,15 @@ OBJECT_ACTIONS = {  # $1 object-trajectory action -> what it does
     "shake": "Call staff",
     "lift": "Show the featured dish in AR",
 }
+# YOLO misses an object in some frames (a hand in front, motion blur, ~3 detections a second on CPU).
+# A cup on the table does not vanish for half a second, so an object stays "present" until it has not
+# been seen for this long; otherwise the offers that depend on it would flicker on and off.
+OBJECT_HOLD_S = 2.5
+# While the guest points and pinches with hand control, or reaches out to touch the screen, their arm
+# movements look like "boxing", "wave" or "clap" to the body-action recogniser (it has no "no action"
+# class), which then sent the screen Back, called a waiter or opened the games mid-choice. Body actions
+# are ignored until the guest has not used the tablet (hand or touch) for this long.
+HAND_IN_USE_S = 3.0
 
 
 class Phase4Mixin:
@@ -119,7 +128,14 @@ class Phase4Mixin:
 
     # ---- YOLO objects ----
     def mod_objects(self, msg):
-        counts = msg.get("counts") or {}
+        now = time.time()
+        if msg.get("exact") or not hasattr(self, "obj_seen"):
+            self.obj_seen = {}  # staff demo checkboxes set the objects exactly, without the hold
+        for cls, n in (msg.get("counts") or {}).items():
+            self.obj_seen[cls] = (now, n)
+        for cls in [c for c, (t, _) in self.obj_seen.items() if now - t >= OBJECT_HOLD_S]:
+            del self.obj_seen[cls]
+        counts = {cls: n for cls, (t, n) in self.obj_seen.items()}
         if counts != self.env["objects"]:
             self.env["objects"] = counts
             self.scenario.on_objects(counts)
@@ -130,6 +146,10 @@ class Phase4Mixin:
     def mod_action(self, msg):
         name, src = msg.get("name"), msg.get("source", "skeleton")
         if not name or name == "unknown":
+            return
+        busy = max(getattr(self, "last_hand_ui", 0), self.env.get("last_ui") or 0)
+        if src == "skeleton" and not msg.get("demo") and time.time() - busy < HAND_IN_USE_S:
+            print(f"[hub] action (skeleton): {name} ignored, the guest is using the tablet")
             return
         self.env["action"], self.env["action_t"] = name, time.time()
         meaning = (OBJECT_ACTIONS if src == "object" else SKELETON_ACTIONS).get(name, "")
@@ -328,10 +348,10 @@ class Phase4Mixin:
         self.mod_emotion({"emotion": msg.get("emotion") or None, "conf": 0.9, "face": bool(msg.get("emotion"))})
 
     def ui_demo_set_objects(self, client, msg):
-        self.mod_objects({"counts": {o: 1 for o in msg.get("objects", [])}, "objects": []})
+        self.mod_objects({"counts": {o: 1 for o in msg.get("objects", [])}, "objects": [], "exact": True})
 
     def ui_demo_action(self, client, msg):
-        self.mod_action({"source": msg.get("source", "skeleton"), "name": msg.get("name"), "score": 1.0})
+        self.mod_action({"source": msg.get("source", "skeleton"), "name": msg.get("name"), "score": 1.0, "demo": True})
 
     def ui_demo_gaze_item(self, client, msg):
         self.ui_gaze_dwell(client, {"item_id": msg.get("item_id"), "ms": 2000})

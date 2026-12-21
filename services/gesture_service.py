@@ -26,6 +26,7 @@ Events sent to the hub:
 import argparse
 import math
 import time
+from collections import deque
 
 import cv2
 import numpy as np
@@ -100,6 +101,8 @@ class GestureService:
         self.cursor = None           # smoothed 0..1
         self.cursor_filter = OneEuro2D(g.get("cursor_min_cutoff", 0.6), g.get("cursor_beta", 8.0))
         self.pinching = False
+        self.closed_frames = 0       # frames in a row with thumb and index together
+        self.palm_track = deque()    # (time, x, y) of the palm on screen over the last moment
         self.stroke = []             # current stroke (screen coords)
         self.strokes = []            # finished strokes waiting to be classified
         self.finalize_at = None
@@ -127,8 +130,13 @@ class GestureService:
         hand_size = None
 
         if hand is None:
-            if self.pinching:  # hand vanished mid-pinch: cancel the stroke
+            self.closed_frames = 0
+            self.palm_track.clear()
+            if self.pinching:  # hand vanished mid-pinch: cancel the stroke, and tell the tablet it ended
                 self.pinching, self.stroke = False, []
+                if self.active and self.cursor:
+                    self.hub.send({"type": "cursor", "x": round(self.cursor[0], 4), "y": round(self.cursor[1], 4),
+                                   "pinching": False, "active": True})
             if self.active and now - self.last_hand_time > 5:
                 self.active, self.owner_wrist = False, None
         else:
@@ -155,8 +163,19 @@ class GestureService:
             self.cursor = self.cursor_filter(self.to_screen(hand[5]), now)
 
             # ---- pinch with hysteresis ----
+            # A pinch can only START while the hand is nearly still and the fingers stay together for
+            # two frames in a row. A waving or fast-moving hand can look pinched for a frame (side view,
+            # motion blur), which drew a trail and locked the selection. Once started, the pinch may
+            # move (to draw a shape) and ends with the usual hysteresis.
             ratio = dist(hand[4], hand[8]) / size
-            if not self.pinching and ratio < self.g["pinch_close"]:
+            self.closed_frames = self.closed_frames + 1 if ratio < self.g["pinch_close"] else 0
+            px, py = self.to_screen(hand[9])  # palm centre: does not move when the fingers pinch
+            self.palm_track.append((now, px, py))
+            while now - self.palm_track[0][0] > self.g.get("pinch_still_s", 0.3):
+                self.palm_track.popleft()
+            xs, ys = [q[1] for q in self.palm_track], [q[2] for q in self.palm_track]
+            still = max(max(xs) - min(xs), max(ys) - min(ys)) < self.g.get("pinch_max_move", 0.05)  # share of the screen
+            if not self.pinching and self.closed_frames >= 2 and still:
                 self.pinching = True
                 self.stroke = []
                 self.finalize_at = None  # continuing a multi-stroke gesture
@@ -265,7 +284,13 @@ class GestureService:
                     frame = cv2.flip(frame, 1)
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 brightness = float(np.mean(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)))
-                hands, _, pose = self.tracker.process(rgb)
+                # The body model is only needed for "is someone seated" (sent 3x a second), so it runs on
+                # every 5th frame; the hands run on every frame, which keeps the cursor fast.
+                self.frame_n = getattr(self, "frame_n", 0) + 1
+                hands, _, p = self.tracker.process(rgb, with_pose=self.frame_n % 5 == 1)
+                if self.frame_n % 5 == 1:
+                    self.last_pose = p
+                pose = getattr(self, "last_pose", None)
                 owner = self.update(hands, pose, brightness, time.time())
                 if self.g["show_preview_window"] and not self.args.headless:
                     self.draw(frame, hands, pose, owner, brightness)

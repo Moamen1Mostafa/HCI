@@ -77,14 +77,15 @@ class SkeletonTracker:
                 running_mode=vision.RunningMode.VIDEO, num_poses=1)) if use_pose else None
         print(f"[tracker] MediaPipe {mp.__version__} using '{self.api}' API")
 
-    def process(self, rgb):
-        """rgb: HxWx3 uint8 RGB image. Returns (hands, handedness, pose)."""
+    def process(self, rgb, with_pose=True):
+        """rgb: HxWx3 uint8 RGB image. Returns (hands, handedness, pose).
+        with_pose=False skips the body model this frame (pose is then None)."""
         if self.api == "solutions":
             res = self.hands.process(rgb)
             hands = [[(l.x, l.y, l.z) for l in h.landmark] for h in (res.multi_hand_landmarks or [])]
             handed = [h.classification[0].label for h in (res.multi_handedness or [])]
             pose = None
-            if self.pose:
+            if self.pose and with_pose:
                 pr = self.pose.process(rgb)
                 if pr.pose_landmarks:
                     pose = [(l.x, l.y, l.z, l.visibility) for l in pr.pose_landmarks.landmark]
@@ -96,7 +97,7 @@ class SkeletonTracker:
         hands = [[(l.x, l.y, l.z) for l in h] for h in res.hand_landmarks]
         handed = [h[0].category_name for h in res.handedness]
         pose = None
-        if self.pose:
+        if self.pose and with_pose:
             pr = self.pose.detect_for_video(image, ts)
             if pr.pose_landmarks:
                 pose = [(l.x, l.y, l.z, getattr(l, "visibility", 1.0) or 1.0) for l in pr.pose_landmarks[0]]
