@@ -32,3 +32,7 @@ datasets/*
 !datasets/README.md
 *.log
 .DS_Store
+ar_unity/UserSettings/
+
+# Vuforia package is 132 MB (over GitHub's 100 MB limit): download it yourself, see ar_unity/README.md
+ar_unity/Packages/com.ptc.vuforia.engine-*.tgz

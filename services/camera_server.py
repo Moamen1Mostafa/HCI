@@ -9,8 +9,12 @@ Two threads, like Lab 4:
   * accept thread   - every client that connects (gesture, face, emotion, gaze,
                       objects, actions) gets its own sender thread that streams
                       JPEG frames: 4-byte length + bytes
+  * preview thread  - a small HTTP server (MJPEG) on 127.0.0.1:<preview_port> so the
+                      tablet can show the customer a live mirror of themself.
+                      Frames are only streamed, never stored.
 """
 import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import socket
 import struct
 import threading
@@ -74,8 +78,50 @@ class CameraServer:
             conn.close()
             print(f"[camera] client left {addr}")
 
+    def preview_server(self):
+        cam = self
+        boundary = b"frame"
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if not self.path.startswith("/stream"):
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                last = -1
+                try:
+                    while True:
+                        with cam.lock:
+                            data, seq = cam.jpeg, cam.seq
+                        if data is None or seq == last:
+                            time.sleep(0.03)
+                            continue
+                        last = seq
+                        self.wfile.write(b"--" + boundary + b"\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                         + str(len(data)).encode() + b"\r\n\r\n" + data + b"\r\n")
+                        time.sleep(1 / 15)  # 15 fps is plenty for a mirror
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    pass
+
+        port = self.c.get("preview_port", 5052)
+        try:
+            httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        except OSError as e:
+            print(f"[camera] preview disabled (port {port}: {e})")
+            return
+        httpd.daemon_threads = True
+        print(f"[camera] live preview on http://127.0.0.1:{port}/stream")
+        httpd.serve_forever()
+
     def run(self):
         threading.Thread(target=self.capture_loop, daemon=True).start()
+        threading.Thread(target=self.preview_server, daemon=True).start()
         srv = socket.socket()
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(("127.0.0.1", self.port))

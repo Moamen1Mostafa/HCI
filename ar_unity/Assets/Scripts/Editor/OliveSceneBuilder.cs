@@ -17,13 +17,21 @@ public static class OliveSceneBuilder
 
         bool cam = GameObject.Find("ARCamera") != null || EditorApplication.ExecuteMenuItem("GameObject/Vuforia Engine/AR Camera");
         GameObject target = GameObject.Find("ImageTarget");
+        Selection.activeObject = null;  // Vuforia 11 creates new objects inside the selected one
         if (target == null && EditorApplication.ExecuteMenuItem("GameObject/Vuforia Engine/Image Target"))
             target = Selection.activeGameObject ?? GameObject.Find("ImageTarget");
+        if (target != null && target.transform.parent != null)
+        {
+            // the card must not move with the camera: keep the Image Target at the top level of the scene
+            target.transform.SetParent(null, false);
+            target.transform.localPosition = Vector3.zero;
+            target.transform.localRotation = Quaternion.identity;
+        }
 
         if (!cam || target == null)
         {
             EditorUtility.DisplayDialog("OLIVE AR",
-                "Vuforia Engine is not imported yet. Import the Vuforia 10.12 package first (see ar_unity/README.md), then run OLIVE > Set up AR scene again.\n\n" +
+                "Vuforia Engine is not imported yet. Import the Vuforia Engine package first (see ar_unity/README.md), then run OLIVE > Set up AR scene again.\n\n" +
                 "Creating the OLIVE objects without Vuforia so you can test the socket in Play mode.", "OK");
             target = target ?? new GameObject("ImageTarget (no Vuforia)");
             if (Camera.main == null)

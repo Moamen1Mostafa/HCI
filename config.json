@@ -54,6 +54,7 @@
     "width": 960,
     "height": 540,
     "frame_port": 5051,
+    "preview_port": 5052,
     "jpeg_quality": 80
   },
   "face": {

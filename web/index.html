@@ -367,6 +367,14 @@
     <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"><button class="btn outline" id="btn-calibrate">Calibrate gaze</button><button class="btn outline" id="btn-exp">Experiment mode</button><a class="btn outline" href="ar.html" target="_blank">Web AR</a></div>
   </aside>
 
+  <!-- Live camera mirror: the customer sees themself, so they know their hand is in view -->
+  <div id="selfview" class="hidden" aria-label="Camera mirror">
+    <img id="selfview-img" alt="Live camera mirror">
+    <div class="selfview-bar"><span title="Drag to move"><i class="selfview-dot"></i>Not recorded</span>
+      <button type="button" id="selfview-toggle" aria-label="Hide camera mirror">Hide</button></div>
+  </div>
+  <button type="button" id="selfview-show" class="hidden">📷 Show camera</button>
+
   <div id="toasts"></div>
   <canvas id="trail"></canvas>
   <div id="cursor"><div class="ring"></div></div>
@@ -375,5 +383,6 @@
 <script src="app.js"></script>
 <script src="gaze.js"></script>
 <script src="experiment.js"></script>
+<script src="selfview.js"></script>
 </body>
 </html>

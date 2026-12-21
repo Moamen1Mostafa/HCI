@@ -16,7 +16,16 @@ tablet / gaze / emotion ──► hub (Python) ── TCP :5000, JSON lines ─�
 | `Assets/Scripts/Editor/OliveSceneBuilder.cs` | menu **OLIVE → Set up AR scene**: does the Lab 9 steps for you |
 | `TargetImages/olive_table_card.jpg` | the image target to upload to Vuforia (print `docs/print/olive_table_card_print.png` at A6) |
 
-## Setup (once, about 20 minutes): same versions as Lab 9
+## Cloning this repo? Get the Vuforia package first
+
+The project is already set up (scene, target database, licence). Only one file is missing from git:
+`Packages/com.ptc.vuforia.engine-11.4.4.tgz` (132 MB, over GitHub's 100 MB limit).
+
+1. developer.vuforia.com → Downloads → *Vuforia Engine 11.4* for Unity → download `add-vuforia-package-11-4-4.unitypackage`.
+2. Open `ar_unity/` in Unity Hub, then double-click the downloaded file → Import. It puts the `.tgz` into `Packages/`.
+3. Open `Assets/OliveAR.unity` and press Play.
+
+## Setup from scratch (once, about 20 minutes): same versions as Lab 9
 
 1. **Unity Hub** (already installed) → Installs → Install Editor → **2021.3.5f1** (any 2021.3 LTS works).
 2. **Vuforia account**: developer.vuforia.com → sign up → *Plan & licenses* → **Get Basic license** → copy the licence key.

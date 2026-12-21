@@ -395,3 +395,18 @@ body.exp-on .ctx-fab { opacity: .35; }
 .segmented .seg { min-height: var(--btn-h); padding: 0 20px; font-weight: 600; color: var(--forest); display: inline-flex; align-items: center; gap: 8px; }
 .segmented .seg.on { background: var(--forest); color: #fff; }
 .mini input.ren { flex: 1; height: 36px; border: 1px solid var(--divider); border-radius: 8px; padding: 0 8px; font: 14px var(--sans); }
+
+/* ===== Live camera mirror (self-view) ===== */
+#selfview { position: fixed; left: 18px; bottom: 18px; width: 180px; cursor: grab; touch-action: none; user-select: none; z-index: 92; border-radius: 14px; overflow: hidden;
+  background: var(--charcoal); box-shadow: 0 6px 22px rgba(0,0,0,.22); border: 2px solid var(--surface); }
+#selfview img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; transform: scaleX(-1); background: #111; }
+.selfview-bar { display: flex; gap: 6px; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 12px; color: #fff; }
+.selfview-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #5fbf7f; margin-right: 6px; vertical-align: 1px; }
+#selfview-toggle, #selfview-show { border: 0; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+#selfview-toggle { background: rgba(255,255,255,.15); color: #fff; }
+#selfview-show { position: fixed; left: 18px; bottom: 18px; z-index: 92; background: var(--surface); color: var(--charcoal);
+  box-shadow: 0 3px 12px rgba(0,0,0,.18); padding: 8px 12px; }
+#selfview.dragging { cursor: grabbing; opacity: .85; }
+#selfview img { -webkit-user-drag: none; }
+#selfview.hidden, #selfview-show.hidden { display: none; }
+body.hand-mode #selfview { border-color: var(--forest); }
