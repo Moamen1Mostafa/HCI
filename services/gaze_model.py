@@ -77,14 +77,24 @@ def features(mesh, bgr):
 class RidgeGaze:
     name = "ridge"
 
+    # Linear on the 10 iris/head features. Each feature is clamped to the range seen during
+    # calibration: the head hardly moves while calibrating, so a later lean or tilt would push a
+    # feature far outside that range and the model would extrapolate off the screen.
+    # (Tested on the saved calibrations: 102 px vs 196 px for the old degree-2 model, and it stays
+    # on screen when the head is tilted ~10 degrees.)
     def fit(self, eyes, geo, y):
         from sklearn.linear_model import Ridge
         from sklearn.pipeline import make_pipeline
-        from sklearn.preprocessing import PolynomialFeatures, StandardScaler
-        self.m = make_pipeline(StandardScaler(), PolynomialFeatures(2), Ridge(alpha=1.0)).fit(geo, y)
+        from sklearn.preprocessing import StandardScaler
+        geo = np.asarray(geo, dtype=np.float64)
+        self.lo, self.hi = geo.min(0), geo.max(0)
+        self.m = make_pipeline(StandardScaler(), Ridge(alpha=1.0)).fit(geo, y)
         return self
 
     def predict(self, eyes, geo):
+        geo = np.asarray(geo, dtype=np.float64)
+        if getattr(self, "lo", None) is not None:  # models saved before clamping have no range
+            geo = np.clip(geo, self.lo, self.hi)
         return self.m.predict(geo)
 
 
@@ -116,6 +126,7 @@ class CNNGaze:
         torch.manual_seed(0)
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
         self.mu, self.sd = geo.mean(0), geo.std(0) + 1e-6
+        self.lo, self.hi = geo.min(0), geo.max(0)  # clamp range, see RidgeGaze
         E = torch.tensor(eyes / 255.0, dtype=torch.float32, device=self.dev)
         G = torch.tensor((geo - self.mu) / self.sd, dtype=torch.float32, device=self.dev)
         Y = torch.tensor(y, dtype=torch.float32, device=self.dev)
@@ -160,7 +171,10 @@ class CNNGaze:
         import torch
         with torch.no_grad():
             E = torch.tensor(np.asarray(eyes) / 255.0, dtype=torch.float32, device=self.dev)
-            G = torch.tensor((np.asarray(geo) - self.mu) / self.sd, dtype=torch.float32, device=self.dev)
+            geo = np.asarray(geo)
+            if getattr(self, "lo", None) is not None:
+                geo = np.clip(geo, self.lo, self.hi)
+            G = torch.tensor((geo - self.mu) / self.sd, dtype=torch.float32, device=self.dev)
             return self.net(E, G).cpu().numpy()
 
 

@@ -52,6 +52,37 @@ def is_open_palm(h):
     return extended == 4 and thumb_out
 
 
+class OneEuro2D:
+    """One Euro filter (Casiez, Roussel & Vogel, CHI 2012) for the 2-D cursor.
+
+    The cut-off frequency follows the hand's speed: when the hand is almost still (holding over a
+    dish) the cursor is smoothed strongly, so it does not shake; when the hand moves fast it is
+    smoothed little, so it does not lag behind. A fixed exponential filter has to pick one of the two.
+    """
+
+    def __init__(self, min_cutoff=0.6, beta=8.0, d_cutoff=1.0):
+        self.min_cutoff, self.beta, self.d_cutoff = min_cutoff, beta, d_cutoff
+        self.p = self.t = None
+        self.v = (0.0, 0.0)
+
+    @staticmethod
+    def _alpha(cutoff, dt):
+        tau = 1.0 / (2 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    def __call__(self, p, t):
+        if self.p is None or self.t is None or not 0 < t - self.t < 0.5:  # first point, or hand was lost
+            self.p, self.t, self.v = p, t, (0.0, 0.0)
+            return p
+        dt, self.t = t - self.t, t
+        raw_v = ((p[0] - self.p[0]) / dt, (p[1] - self.p[1]) / dt)
+        ad = self._alpha(self.d_cutoff, dt)
+        self.v = (self.v[0] + ad * (raw_v[0] - self.v[0]), self.v[1] + ad * (raw_v[1] - self.v[1]))
+        a = self._alpha(self.min_cutoff + self.beta * math.hypot(*self.v), dt)  # speed in screens per second
+        self.p = (self.p[0] + a * (p[0] - self.p[0]), self.p[1] + a * (p[1] - self.p[1]))
+        return self.p
+
+
 class GestureService:
     def __init__(self, args):
         self.cfg = load_config()
@@ -67,6 +98,7 @@ class GestureService:
         self.palm_since = None
         self.last_hand_time = 0
         self.cursor = None           # smoothed 0..1
+        self.cursor_filter = OneEuro2D(g.get("cursor_min_cutoff", 0.6), g.get("cursor_beta", 8.0))
         self.pinching = False
         self.stroke = []             # current stroke (screen coords)
         self.strokes = []            # finished strokes waiting to be classified
@@ -117,16 +149,10 @@ class GestureService:
             else:
                 self.palm_since = None
 
-            # ---- cursor: index-finger knuckle (landmark 5), smoothed ----
+            # ---- cursor: index-finger knuckle (landmark 5), One Euro filtered ----
             # The knuckle barely moves when the thumb closes, so a pinch does
             # not shift the cursor away from the button being selected.
-            target = self.to_screen(hand[5])
-            if self.cursor is None:
-                self.cursor = target
-            else:
-                a = 0.45  # exponential smoothing: removes jitter
-                self.cursor = (self.cursor[0] + a * (target[0] - self.cursor[0]),
-                               self.cursor[1] + a * (target[1] - self.cursor[1]))
+            self.cursor = self.cursor_filter(self.to_screen(hand[5]), now)
 
             # ---- pinch with hysteresis ----
             ratio = dist(hand[4], hand[8]) / size

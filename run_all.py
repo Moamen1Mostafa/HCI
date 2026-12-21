@@ -54,7 +54,17 @@ vision = [] if args.no_camera else (["gesture_service"] if not args.no_gesture e
 extra = (["--headless"] if args.headless else []) + (["--camera", str(args.camera)] if args.camera is not None else [])
 if vision:
     procs.append(subprocess.Popen([py, "-m", "services.camera_server"] + (["--camera", str(args.camera)] if args.camera is not None else []), cwd=ROOT))
-    time.sleep(1.5)
+    # Wait until the camera server is really sharing frames; a service that starts too early
+    # opens the camera itself and can block the server (seen on macOS).
+    import socket
+    for _ in range(40):
+        try:
+            socket.create_connection(("127.0.0.1", 5051), timeout=0.5).close()
+            break
+        except OSError:
+            time.sleep(0.25)
+    else:
+        print("[run_all] camera server not ready after 10 s; services will open the camera themselves")
     for s in vision:
         need = NEEDS.get(s)
         if need and not os.path.exists(os.path.join(ROOT, need)):

@@ -47,6 +47,12 @@ With 3 conditions, rows of a Latin square are used (P01: T-G-Z, P02: G-Z-T, P03:
 6. After all conditions, ask the final preference question and note it on the checklist.
 7. After all 5 participants: `python -m tools.export_experiments`, then `python -m analysis.analyze_experiments`, then copy `reports/experiment_results.md` into the report.
 
+**Same screen for everyone.** In Experiment mode the tablet keeps one layout: the emotion-adaptive
+"simpler screen" and "larger buttons" modes are switched off, so input method is the only thing that
+changes between conditions. Messages (light warning, "Need a hand?", offers) still appear, but only in
+the fixed strip under the session bar, so they never move the dishes. Orders placed before
+**Start task** is pressed are not sent.
+
 Gaze heatmaps per participant and per condition: `python -m tools.gaze_heatmap --by-condition`.
 
 ## Files

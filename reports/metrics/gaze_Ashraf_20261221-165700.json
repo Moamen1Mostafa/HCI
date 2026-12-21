@@ -1,0 +1,30 @@
+{
+  "user": "Ashraf",
+  "model": "ridge",
+  "samples": 815,
+  "points": 21,
+  "trained": "2026-12-21 17:03",
+  "screen": [
+    1710,
+    986
+  ],
+  "error_px": 96.6,
+  "error_deg": 1.86,
+  "n_train": 660,
+  "n_test": 155,
+  "all": {
+    "ridge": {
+      "error_px": 96.6,
+      "error_deg": 1.86,
+      "n_train": 660,
+      "n_test": 155
+    },
+    "cnn": {
+      "error_px": 198.8,
+      "error_deg": 3.83,
+      "n_train": 660,
+      "n_test": 155
+    }
+  },
+  "note": "retrained from the saved calibration datasets/gaze/Ashraf_20261221-165700.npz (linear model, clamped features)"
+}

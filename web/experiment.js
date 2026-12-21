@@ -154,6 +154,12 @@
     return _setQty(id, q);
   };
   window.placeOrder = () => {
+    // Between tasks nothing is recorded: an order placed now would be lost, so stop and point at Start task.
+    if (E.active && !E.running) {
+      toast("Press “Start task” first", "This task has not started yet, so the order was not sent. Start the task in the top bar, then order.", null, "warn");
+      $("#ex-start")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 450, iterations: 3 });
+      return;
+    }
     if (E.running && S.cart.size) {
       const t = task(), cart = Object.fromEntries(S.cart);
       let ok = false;
@@ -169,8 +175,22 @@
     if (E.running && handOn()) { E.n.actions++; if (name === "unknown") E.n.recog++; ev("gesture", { name, score }); }
     return _gesture(name, score);
   };
+  // Lock the input method to the condition while a task runs: in the gesture condition a tap on
+  // "Explore the menu" (or "Touch") used to switch hand control off; in the touch condition a raised
+  // palm switched it on. Both mixed the two conditions.
+  const _setInputMode = window.setInputMode, _palm = window.onPalm;
+  window.setInputMode = (mode) => {
+    if (E.running && cond() !== "gaze") mode = cond() === "touch" ? "touch" : "gesture";
+    if (E.running && mode === "gesture") S.handControl = true;
+    return _setInputMode(mode);
+  };
+  window.onPalm = () => {
+    if (E.running && cond() === "touch") return;
+    return _palm();
+  };
   window.onHandClick = () => {
-    if (E.running && handOn()) { E.n.actions++; if (!S.hoverEl) E.n.recog++; ev("pinch", { on: S.hoverEl?.dataset.label || S.hoverEl?.textContent?.trim().slice(0, 30) || null }); }
+    const t = handTarget();  // the button the pinch selects (locked when the pinch began)
+    if (E.running && handOn()) { E.n.actions++; if (!t) E.n.recog++; ev("pinch", { on: t?.dataset.label || t?.textContent?.trim().slice(0, 30) || null }); }
     return _hclick();
   };
   document.addEventListener("click", (e) => {

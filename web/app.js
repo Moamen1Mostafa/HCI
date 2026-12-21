@@ -101,36 +101,96 @@ function closeModal(id) { $("#" + id).classList.add("hidden"); if (id === "sheet
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
 // ================================================================ render
+// ================================================================ layout stability
+// The hub sends a new context about 3 times a second, and the readings behind the adaptive screen
+// (emotion, light, gaze) flicker. Anything that would change the size or place of things on screen
+// goes through steady(): a new value must stay the same for `settle` ms, the old one stays for at
+// least `hold` ms, and nothing changes while the guest is pointing, pinching or touching (layoutBusy).
+// Changes the guest makes (a tap, a new screen or category) still show at once.
+Object.assign(S, { lastTouch: 0, pointerXY: null, cursorXY: null, pinching: false, pinchEl: null, pinchXY: null, pinchLock: false, pinchT: null,
+  shownContent: [], why: {}, gazeItem: null, cheaper: [] });
+const STEADY = {}, DRAWN = new WeakMap();
+function steady(key, value, hold = 15000, settle = 1500, busy = layoutBusy) {
+  const v = JSON.stringify(value ?? null), now = performance.now();
+  const s = STEADY[key] || (STEADY[key] = { shown: v, since: -Infinity, next: v, nextSince: now });
+  if (v !== s.next) { s.next = v; s.nextSince = now; }
+  Object.assign(s, { hold, settle, busy });
+  if (s.next !== s.shown && now - s.nextSince >= settle && now - s.since >= hold && !busy()) { s.shown = s.next; s.since = now; }
+  return JSON.parse(s.shown);
+}
+// a held-back change is ready to show (checked by the timer, so it also arrives when the hub is quiet)
+function steadyDue() {
+  const now = performance.now();
+  return Object.values(STEADY).some((s) => s.next !== s.shown && now - s.nextSince >= s.settle && now - s.since >= s.hold && !s.busy());
+}
+// the guest opened another screen or category: the layout changes anyway, so show settled changes now
+function steadyFlush() {
+  const now = performance.now();
+  for (const s of Object.values(STEADY)) if (s.next !== s.shown && now - s.nextSince >= s.settle) { s.shown = s.next; s.since = now; }
+}
+function layoutBusy() {
+  const now = performance.now();
+  return S.pinchLock || (handOn() && now - S.lastCursor < 1200) || now - S.lastTouch < 1200;
+}
+// The message strip cannot move the menu, so it may change while the guest points at a dish; it only
+// waits while the hand or finger is on or near the strip itself (its buttons must not swap under it).
+function notesBusy() {
+  const now = performance.now(), r = $("#notices").getBoundingClientRect();
+  const near = (p) => !!p && r.height > 0 && p[1] > r.top - 40 && p[1] < r.bottom + 40;
+  return (handOn() && now - S.lastCursor < 1200 && near(S.cursorXY)) || (now - S.lastTouch < 1200 && near(S.pointerXY));
+}
+// Replace an element's HTML only when it really changed: the button under the hand or finger keeps
+// its hover outline, and nothing is rebuilt three times a second.
+function setHtml(el, html) {
+  if (!el || DRAWN.get(el) === html) return false;
+  el.innerHTML = html; DRAWN.set(el, html); return true;
+}
+["pointerdown", "pointermove", "wheel"].forEach((t) => addEventListener(t, (e) => { S.lastTouch = performance.now(); S.pointerXY = [e.clientX, e.clientY]; }, { capture: true, passive: true }));
+
 function render() {
   if (!S.menu || !S.ctx) return;
   const c = S.ctx, u = c.user;
   const ad = c.adaptive || {};
-  document.body.className = [`theme-${c.theme}`, c.large_targets && "large-targets", S.screen === "welcome" && "welcome", handOn() && "hand-mode",
-    ad.simplify && "simplify", window.EXP?.active && "exp-on"].filter(Boolean).join(" ");
+  if (S.screen !== S.drawnScreen || S.cat !== S.drawnCat) { steadyFlush(); S.drawnScreen = S.screen; S.drawnCat = S.cat; }
+  // In experiment mode every participant gets the same layout: no simplified or enlarged screen mid-study.
+  const study = !!window.EXP?.active;
+  const simplify = steady("simplify", !!ad.simplify && !study, 20000, 2000);
+  const large = steady("large", !!c.large_targets && !study, 20000, 2000);
+  S.gazeItem = steady("gaze", ad.gaze_item || null, 2500, 600);
+  S.cheaper = steady("cheaper", ad.cheaper || [], 8000, 1000);
+  const body = document.body, theme = `theme-${c.theme}`;
+  [...body.classList].filter((k) => k.startsWith("theme-") && k !== theme).forEach((k) => body.classList.remove(k));
+  body.classList.add(theme);
+  // only the classes render() owns are toggled ("away" and "attn-cart" belong to gaze.js)
+  Object.entries({ "large-targets": large, welcome: S.screen === "welcome", "hand-mode": handOn(), simplify, "exp-on": !!window.EXP?.active })
+    .forEach(([k, on]) => body.classList.toggle(k, !!on));
 
   // nav + session bar
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.go === S.screen || (t.dataset.go === "menu" && ["menu", "review"].includes(S.screen))));
   $("#cart-label").textContent = `Order · ${cartCount()} · ${money(cartTotal())}`;
-  if (S.hoverEl && !document.body.contains(S.hoverEl)) { S.hoverEl = null; $("#pointer-title").textContent = "Pointing at nothing yet"; }
   $("#sess-who").textContent = u ? `${u.name} · ${u.points} points` : "Welcome, guest";
   $("#sess-status").textContent = cameraOn() ? (handOn() ? "Camera on · Hand control" : "Camera on · Touch") : "Camera off";
-  $("#warnings").innerHTML = (c.warnings || []).map((w) => `<div class="warning"><svg><use href="#i-alert"/></svg>${esc(w.text)}</div>`).join("") + adaptiveHtml(c);
+  const notes = renderNotices(c, simplify);
   $("#btn-profile").classList.toggle("hidden", !u);
   $("#btn-save-order").classList.toggle("hidden", !u || !S.cart.size);
   // Heuristic-evaluation fix: the guest never sees an emotion label ("Angry" is intrusive);
   // only a neutral note when the screen adapted. The label stays in the staff/facilitator Context panel.
-  const adapted = ad.simplify || ad.treat || (ad.cheaper || []).length || ad.gaze_item;
+  const adapted = simplify || notes.treat || S.cheaper.length || S.gazeItem;
   $("#sess-emotion").classList.toggle("hidden", !adapted);
   if (adapted) $("#sess-emotion").textContent = "✨ Adapted for you";
-  $("#modules").innerHTML = `Context` + [["gesture", "Camera"], ["bluetooth", "Bluetooth"]].map(([m, n]) =>
-    `<i class="dot ${c.modules?.[m] || c.modules?.[m + "-sim"] ? "ok" : ""}"></i>${n}`).join("") + `<i class="dot ${c.games_unlocked ? "ok" : ""}"></i>Beacon`;
+  setHtml($("#modules"), `Context` + [["gesture", "Camera"], ["bluetooth", "Bluetooth"]].map(([m, n]) =>
+    `<i class="dot ${c.modules?.[m] || c.modules?.[m + "-sim"] ? "ok" : ""}"></i>${n}`).join("") + `<i class="dot ${c.games_unlocked ? "ok" : ""}"></i>Beacon`);
 
-  renderWelcome(); renderHome(); renderContent();
+  renderWelcome(); renderHome();
   if (S.screen === "menu") renderMenu();
   if (S.screen === "review") renderReview();
   if (S.screen === "rewards") renderRewards();
   if (S.screen === "games") renderGames();
   renderCtxPanel();
+  // A button under the hand was redrawn (e.g. "In your order" added to its card). The layout did not
+  // move, so its replacement is at the same place: keep pointing at it.
+  if (S.pinchEl && !S.pinchEl.isConnected) S.pinchEl = S.pinchXY ? pickTarget(...S.pinchXY) : null;
+  if (S.hoverEl && !S.hoverEl.isConnected) setHover(S.pinchLock ? S.pinchEl : handOn() && S.cursorXY ? pickTarget(...S.cursorXY) : null);
 }
 
 function renderWelcome() {
@@ -176,11 +236,11 @@ function renderMenu() {
   const info = catInfo(S.cat);
   $("#cat-title").textContent = lang() === "ar" && info.ar ? info.ar : info.title || info.name;
   $("#cat-sub").textContent = info.sub || "";
-  $("#mode-controls").innerHTML = handOn()
+  setHtml($("#mode-controls"), handOn()
     ? `<span class="mode-chip"><svg><use href="#i-hand"/></svg>Hand control active</span><span class="status"><svg><use href="#i-check"/></svg>Camera on</span>
        <button class="link-btn" data-target data-action="touch">Turn camera off</button><button class="btn outline" data-target data-action="touch">Use touch instead</button>`
-    : `<div class="segmented" role="group" aria-label="Input method"><button class="seg on" data-target data-action="touch" aria-pressed="true"><svg><use href="#i-tick"/></svg>Touch</button><button class="seg" data-target data-action="hand" aria-pressed="false"><svg><use href="#i-hand"/></svg>Hand control</button></div>`;
-  $("#cat-rail").innerHTML = cats.map((id) => `<button class="cat ${id === S.cat ? "current" : ""}" data-target data-cat="${id}" data-label="${esc(catName(catInfo(id)))}">${esc(catName(catInfo(id)))}</button>`).join("");
+    : `<div class="segmented" role="group" aria-label="Input method"><button class="seg on" data-target data-action="touch" aria-pressed="true"><svg><use href="#i-tick"/></svg>Touch</button><button class="seg" data-target data-action="hand" aria-pressed="false"><svg><use href="#i-hand"/></svg>Hand control</button></div>`);
+  setHtml($("#cat-rail"), cats.map((id) => `<button class="cat ${id === S.cat ? "current" : ""}" data-target data-cat="${id}" data-label="${esc(catName(catInfo(id)))}">${esc(catName(catInfo(id)))}</button>`).join(""));
 
   const rank = c.adaptive?.attention_rank || {};
   let items = (S.cat === "foryou" ? c.favorites.map(itemById).filter(Boolean)
@@ -190,10 +250,30 @@ function renderMenu() {
   // the order is fixed while the guest stays in this category, so cards never move under the cursor / gaze
   if (S.rankCache?.cat === S.cat) items.sort((a, b) => (S.rankCache.pos[a.id] ?? 999) - (S.rankCache.pos[b.id] ?? 999));
   else S.rankCache = { cat: S.cat, pos: Object.fromEntries(items.map((i, n) => [i.id, n])) };
-  $("#featured").innerHTML = S.cat === cats[0] && c.featured.length && S.cat !== "foryou"
-    ? c.featured.map((id) => itemById(id)).filter(Boolean).map((i) => `<span class="status"><svg><use href="#i-check"/></svg>${c.user ? "Recommended for you" : "Popular this " + (c.meal_period === "late" ? "evening" : c.meal_period)}: ${esc(i.name)}</span>`).join("") : "";
-  $("#grid").innerHTML = items.map(cardHtml).join("") || `<div class="empty">Nothing here right now.</div>`;
+  const featured = steady("featured", c.featured || []);
+  setHtml($("#featured"), S.cat === cats[0] && featured.length && S.cat !== "foryou"
+    ? featured.map((id) => itemById(id)).filter(Boolean).map((i) => `<span class="status"><svg><use href="#i-check"/></svg>${c.user ? "Recommended for you" : "Popular this " + (c.meal_period === "late" ? "evening" : c.meal_period)}: ${esc(i.name)}</span>`).join("") : "");
+  patchGrid(items);
   renderOrderPanel();
+}
+
+// Dish cards are patched one at a time: a card is redrawn only when its own content changed (added to
+// the order, looked at...), the whole grid only when the list of dishes changed. Cards never move.
+function patchGrid(items) {
+  const grid = $("#grid"), keys = items.map((i) => i.id).join(","), htmls = items.map(cardHtml);
+  if (!items.length) { grid.dataset.keys = ""; setHtml(grid, `<div class="empty">Nothing here right now.</div>`); return; }
+  if (grid.dataset.keys !== keys || grid.children.length !== items.length) {
+    grid.dataset.keys = keys; grid.innerHTML = htmls.join(""); DRAWN.set(grid, null);
+    [...grid.children].forEach((el, n) => DRAWN.set(el, htmls[n]));
+    return;
+  }
+  [...grid.children].forEach((el, n) => {
+    if (DRAWN.get(el) === htmls[n]) return;
+    const t = document.createElement("template");
+    t.innerHTML = htmls[n].trim();
+    const card = t.content.firstElementChild;
+    el.replaceWith(card); DRAWN.set(card, htmls[n]);
+  });
 }
 
 function cardHtml(i) {
@@ -205,8 +285,8 @@ function cardHtml(i) {
     : notNow ? `<button class="btn disabled" disabled>${why.startsWith("Not served") ? "Not served now" : why}</button>`
     : `<button class="btn outline" data-target data-add="${i.id}" data-label="Add ${esc(i.name)}"><svg><use href="#i-plus"/></svg>Add</button>`;
   const tags = (c.favorites.includes(i.id) ? `<span class="fav">♥ favourite</span>` : "") + (i.tags.includes("vegetarian") ? `<span class="tag">vegetarian</span>` : "") + (i.tags.includes("spicy") ? `<span class="tag">spicy</span>` : "");
-  const rec = (c.content || []).some((x) => ["recommendation", "offer"].includes(x.kind) && x.item_ids.includes(i.id));
-  const gazed = c.adaptive?.gaze_item === i.id;
+  const rec = S.shownContent.some((x) => ["recommendation", "offer"].includes(x.kind) && x.item_ids.includes(i.id));
+  const gazed = S.gazeItem === i.id;
   return `<div class="card ${notNow ? "off" : ""} ${rec ? "rec" : ""} ${gazed ? "gazed" : ""}" data-item="${i.id}">${rec ? `<span class="rec-chip">Recommended now</span>` : ""}
     <button class="photo" data-target data-open="${i.id}" data-label="${esc(i.name)}">${photo(i)}${badge}</button>
     <h3>${esc(i.name)}</h3>
@@ -442,11 +522,11 @@ function openSheet(id) {
   renderCheaper();
 }
 function renderCheaper() {
-  const box = $("#sheet-cheaper"), ids = S.ctx?.adaptive?.cheaper || [];
+  const box = $("#sheet-cheaper"), ids = S.cheaper || [];
   if (!S.sheetItem || !ids.length) return box.classList.add("hidden");
   box.classList.remove("hidden");
-  box.innerHTML = `<b>Lighter on the wallet</b><small class="muted">Similar dishes for less</small>` + ids.map(itemById).filter(Boolean)
-    .map((i) => `<button class="mini-dish" data-target data-open="${i.id}"><span>${esc(i.name)}</span><b>${money(i.price)}</b></button>`).join("");
+  setHtml(box, `<b>Lighter on the wallet</b><small class="muted">Similar dishes for less</small>` + ids.map(itemById).filter(Boolean)
+    .map((i) => `<button class="mini-dish" data-target data-open="${i.id}"><span>${esc(i.name)}</span><b>${money(i.price)}</b></button>`).join(""));
 }
 function updateSheet(blockedText) {
   const i = S.sheetItem;
@@ -562,16 +642,36 @@ function onPalm() {
   toast("Hand control on", "Point to move · pinch + release to select · pinch and draw for shortcuts.");
   render();
 }
+function pickTarget(x, y) { return document.elementFromPoint(x, y)?.closest("[data-target], button") || null; }
+function setHover(el) {
+  if (el === S.hoverEl) return;
+  S.hoverEl?.classList.remove("hover"); el?.classList.add("hover"); S.hoverEl = el;
+  $("#pointer-title").textContent = el ? `Pointing at ${(el.dataset.label || el.textContent).trim().slice(0, 40)}` : "Pointing at nothing yet";
+}
+// what a pinch selects right now: the button locked when the pinch began, otherwise the one pointed at
+function handTarget() { return S.pinchLock ? S.pinchEl : S.hoverEl; }
+function releasePinch() { clearTimeout(S.pinchT); S.pinchT = null; S.pinchLock = false; S.pinchEl = null; S.pinchXY = null; }
 function onCursor(m) {
   if (!handOn()) return;
   S.lastCursor = performance.now();
   const x = m.x * innerWidth, y = m.y * innerHeight, cur = $("#cursor");
+  S.cursorXY = [x, y];
   cur.classList.add("on"); cur.classList.toggle("pinch", m.pinching);
   cur.style.transform = `translate(${x}px, ${y}px)`;
-  const el = document.elementFromPoint(x, y)?.closest("[data-target], button");
-  if (el !== S.hoverEl) {
-    S.hoverEl?.classList.remove("hover"); el?.classList.add("hover"); S.hoverEl = el;
-    $("#pointer-title").textContent = el ? `Pointing at ${(el.dataset.label || el.textContent).trim().slice(0, 40)}` : "Pointing at nothing yet";
+  // Pinch locks the target: closing the thumb can nudge the cursor, but the button that was under it
+  // when the pinch began is the one selected on release (the lock ends 0.4 s after the fingers open).
+  if (m.pinching && !S.pinching) { releasePinch(); S.pinchLock = true; S.pinchEl = S.hoverEl; S.pinchXY = [x, y]; }
+  if (!m.pinching && S.pinching && S.pinchLock) { clearTimeout(S.pinchT); S.pinchT = setTimeout(releasePinch, 400); }
+  S.pinching = m.pinching;
+  if (!S.pinchLock) {
+    // Sticky target: in the small gaps between buttons, and with hand tremor at an edge, the button
+    // stays selected while the cursor is within 24 px of it.
+    let el = pickTarget(x, y);
+    if (!el && S.hoverEl?.isConnected) {
+      const r = S.hoverEl.getBoundingClientRect(), pad = 24;
+      if (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) el = S.hoverEl;
+    }
+    setHover(el);
   }
   if (m.pinching) S.trail.push([x, y]); else if (S.trail.length) setTimeout(() => { S.trail = []; drawTrail(); }, 250);
   drawTrail();
@@ -583,13 +683,16 @@ function drawTrail() {
   g2.beginPath(); S.trail.forEach(([x, y], i) => (i ? g2.lineTo(x, y) : g2.moveTo(x, y))); g2.stroke();
 }
 setInterval(() => {
-  if (S.handControl && performance.now() - S.lastCursor > 1500) { $("#cursor").classList.remove("on"); S.hoverEl?.classList.remove("hover"); S.hoverEl = null; }
+  if (S.handControl && performance.now() - S.lastCursor > 1500) { $("#cursor").classList.remove("on"); setHover(null); releasePinch(); }
   if (S.game && S.screen === "games") tickQR();
+  if (S.ctx && S.menu && steadyDue()) render();   // a held-back change is due and nobody is pointing or touching
 }, 500);
 
 function onHandClick() {
   if (!handOn()) return;
-  const el = S.hoverEl;
+  let el = handTarget();
+  if (el && !el.isConnected) el = pickTarget(...(S.pinchXY || S.cursorXY));
+  releasePinch();
   if (!el) return toast("Pinch over a button to select it", "", null, "plain");
   if (el.disabled) return toast("That option isn't available right now", "", null, "warn");
   el.classList.add("pressed"); setTimeout(() => el.classList.remove("pressed"), 220);
@@ -631,6 +734,8 @@ function onGesture(name, score) {
 function resetSession() {
   S.cart.clear(); S.orderKey = null; S.cat = null; S.handControl = false; S.inputMode = "touch"; S.lastOrder = null; S.lang = null;
   S.game = null; clearInterval(S.gameTimer);
+  for (const k in STEADY) delete STEADY[k];
+  releasePinch(); S.why = {};
   $("#cursor").classList.remove("on");
   ["sheet", "redeem", "signin", "help", "profile"].forEach(closeModal);
   S.profile = null;
@@ -670,33 +775,45 @@ function fillDemoLists() {
 
 // ================================================================ Phase IV: context content + adaptive interface
 const EMOJI = { happy: "😊", neutral: "😐", sad: "😢", angry: "😠", surprise: "😮", fear: "😨", disgust: "🤢" };
-function adaptiveHtml(c) {
+// ---- message strip: warnings, adaptive help and staff-managed content (CRUD) ----
+// Everything shares one strip of fixed height under the session bar, at most 3 side by side. The strip
+// is always there on the working screens, so a message coming or going never moves the menu, and
+// steady() stops flickering readings from swapping messages under the guest's hand.
+const NOTE_KIND = { banner: "News", offer: "Offer", recommendation: "For you", tip: "Tip", ar: "AR" };
+function renderNotices(c, simplify) {
   const a = c.adaptive || {};
-  let h = "";
-  if (a.offer_help) h += `<div class="warning adapt"><svg><use href="#i-info"/></svg><span>Need a hand? We're happy to help.</span>
-      <button class="btn primary sm" data-target data-action="staff">Call staff</button>${a.suggest_touch ? `<button class="btn outline sm" data-target data-action="touch">Switch to touch</button>` : ""}</div>`;
-  if (a.help_tip && ["home", "menu", "review"].includes(S.screen)) h += `<div class="warning tip"><svg><use href="#i-info"/></svg>${esc(a.help_tip)}</div>`;
-  return h;
-}
-function renderContent() {
-  const c = S.ctx, show = ["home", "menu"].includes(S.screen);
-  const list = (c.content || []).filter((x) => x.kind !== "tip" || !c.adaptive?.offer_help).slice(0, c.adaptive?.simplify ? 1 : 2);
-  const treat = c.adaptive?.treat && !list.some((x) => x.item_ids.some((i) => itemById(i)?.cat === "desserts"));
-  $("#ctx-content").classList.toggle("hidden", !show || (!list.length && !treat));
-  if (!show) return;
-  $("#ctx-content").innerHTML = list.map((x) => {
-    const items = x.item_ids.map(itemById).filter(Boolean);
-    const btn = x.kind === "offer" && items.length ? `<button class="btn primary sm" data-target data-content="add" data-cid="${x.id}">Add ${items.length > 1 ? "both" : ""} · ${money(items.reduce((s, i) => s + i.price, 0))}</button>`
-      : x.kind === "recommendation" && items.length ? `<button class="btn outline sm" data-target data-content="see" data-cid="${x.id}">See ${esc(items[0].name)}</button>`
-      : x.kind === "ar" && items.length ? `<button class="btn outline sm" data-target data-content="ar" data-cid="${x.id}"><svg><use href="#i-cube"/></svg>View in AR</button>` : "";
-    const KIND = { banner: "News", offer: "Offer", recommendation: "For you", tip: "Tip", ar: "AR" };
-    return `<div class="ctx-banner ${x.kind}" title="Shown because: ${esc(x.why)}"><span class="kind">${KIND[x.kind] || x.kind}</span>
-      <div><b>${esc(x.title)}</b><small>${esc(x.body || "")}</small></div>${btn}</div>`;
-  }).join("") + (treat ? `<div class="ctx-banner treat"><span class="kind">for you</span><div><b>Feeling good? Finish with something sweet.</b>
-      <small>Desserts, a game on your phone, or a reward with your points.</small></div><button class="btn outline sm" data-target data-cat-go="desserts">Desserts</button></div>` : "");
+  const n = steady("notices", {
+    warn: (c.warnings || []).map((w) => w.text),
+    help: a.offer_help ? { touch: !!a.suggest_touch } : null,
+    tip: a.help_tip || null,
+    content: (c.content || []).map((x) => ({ id: x.id, kind: x.kind, title: x.title, body: x.body || "", item_ids: x.item_ids || [] })),
+    treat: !!a.treat,
+  }, 6000, 1500, notesBusy);
+  S.shownContent = n.content;
+  for (const x of c.content || []) S.why[x.id] = S.why[x.id] || x.why;  // tooltip: why it is shown
+  const out = n.warn.map((t) => `<div class="note warn"><svg><use href="#i-alert"/></svg><span>${esc(t)}</span></div>`);
+  if (n.help) out.push(`<div class="note adapt"><svg><use href="#i-info"/></svg><span>Need a hand? We're happy to help.</span>
+      <button class="btn primary sm" data-target data-action="staff">Call staff</button>${n.help.touch ? `<button class="btn outline sm" data-target data-action="touch">Switch to touch</button>` : ""}</div>`);
+  if (n.tip && ["home", "menu", "review"].includes(S.screen)) out.push(`<div class="note tip"><svg><use href="#i-info"/></svg><span>${esc(n.tip)}</span></div>`);
+  if (["home", "menu"].includes(S.screen)) {
+    const list = n.content.filter((x) => x.kind !== "tip" || !n.help).slice(0, simplify ? 1 : 2);
+    for (const x of list) {
+      const items = x.item_ids.map(itemById).filter(Boolean);
+      const btn = x.kind === "offer" && items.length ? `<button class="btn primary sm" data-target data-content="add" data-cid="${x.id}">Add ${items.length > 1 ? "both" : ""} · ${money(items.reduce((s, i) => s + i.price, 0))}</button>`
+        : x.kind === "recommendation" && items.length ? `<button class="btn outline sm" data-target data-content="see" data-cid="${x.id}">See ${esc(items[0].name)}</button>`
+        : x.kind === "ar" && items.length ? `<button class="btn outline sm" data-target data-content="ar" data-cid="${x.id}"><svg><use href="#i-cube"/></svg>View in AR</button>` : "";
+      out.push(`<div class="ctx-banner ${x.kind}" title="Shown because: ${esc(S.why[x.id] || "")}"><span class="kind">${NOTE_KIND[x.kind] || x.kind}</span>
+      <div><b>${esc(x.title)}</b><small>${esc(x.body)}</small></div>${btn}</div>`);
+    }
+    if (n.treat && !list.some((x) => x.item_ids.some((i) => itemById(i)?.cat === "desserts")))
+      out.push(`<div class="ctx-banner treat"><span class="kind">for you</span><div><b>Feeling good? Finish with something sweet.</b>
+      <small>Desserts, a game on your phone, or a reward with your points.</small></div><button class="btn outline sm" data-target data-cat-go="desserts">Desserts</button></div>`);
+  }
+  setHtml($("#notices"), out.slice(0, 3).join(""));
+  return n;
 }
 function contentAction(what, cid) {
-  const x = (S.ctx.content || []).find((r) => String(r.id) === String(cid));
+  const x = [...S.shownContent, ...(S.ctx.content || [])].find((r) => String(r.id) === String(cid));
   if (!x) return;
   if (what === "add") x.item_ids.forEach((i) => addToCart(i));
   if (what === "see") { const it = itemById(x.item_ids[0]); S.cat = it.cat; go("menu"); openSheet(it.id); }
@@ -706,6 +823,9 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-ca
 
 // ---- $1 actions (skeleton + objects) ----
 function onAction(m) {
+  // During the user study only touch / hand gestures are compared: a stray body or object action
+  // (the $1 recogniser sometimes fires on ordinary movement) must not navigate mid-task.
+  if (window.EXP?.active) return;
   toast(`${m.source === "object" ? "Object" : "Body"} action: ${m.name}`, m.meaning || "", null, "plain");
   if (m.source === "skeleton" && m.name === "clap") go("games");
   if (m.source === "skeleton" && m.name === "boxing") back();
