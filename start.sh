@@ -10,6 +10,7 @@
 set -e
 cd "$(dirname "$0")"
 PY=".venv/bin/python"
+[ -x "$PY" ] || PY=".venv/Scripts/python.exe"   # Windows venv layout
 
 if [ ! -x "$PY" ]; then
   echo "No .venv found. Create it once (needs Python 3.11):"

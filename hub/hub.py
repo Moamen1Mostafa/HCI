@@ -212,7 +212,11 @@ class Hub(Phase4Mixin):
             if changed:
                 self.recompute()
         elif t in ("cursor", "click", "gesture", "palm"):
-            self.last_hand_ui = time.time()  # hand control in use (hub_phase4 then ignores body actions)
+            # Hand control in use (hub_phase4 then ignores body actions). A plain hovering cursor does
+            # not count: gesture_service sends one every frame while a hand is visible, even after the
+            # guest switched back to touch, which would block clap/boxing/wave indefinitely.
+            if t != "cursor" or msg.get("pinching"):
+                self.last_hand_ui = time.time()
             self.broadcast(msg)  # forwarded straight to the tablet
             if t == "gesture":
                 print(f"[hub] gesture: {msg.get('name')} ({msg.get('score', 0):.2f})")

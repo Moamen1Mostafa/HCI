@@ -17,33 +17,7 @@
   }
   function connect() {
     clearTimeout(retry);
-    // Drag the mirror anywhere (touch or mouse) so it never hides a button; position is remembered.
-  const saved = JSON.parse(localStorage.getItem("olive_selfview_pos") || "null");
-  function place(x, y) {
-    const w = box.offsetWidth || 180, h = box.offsetHeight || 130;
-    x = Math.max(6, Math.min(innerWidth - w - 6, x)); y = Math.max(6, Math.min(innerHeight - h - 6, y));
-    Object.assign(box.style, { left: x + "px", top: y + "px", bottom: "auto" });
-    return { x, y };
-  }
-  if (saved) requestAnimationFrame(() => place(saved.x, saved.y));
-  let drag = null;
-  box.addEventListener("pointerdown", (e) => {
-    if (e.target === hideBtn) return;
-    const r = box.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
-    box.setPointerCapture(e.pointerId); box.classList.add("dragging"); e.preventDefault();
-  });
-  box.addEventListener("pointermove", (e) => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); });
-  const end = () => {
-    if (!drag) return;
-    drag = null; box.classList.remove("dragging");
-    const r = box.getBoundingClientRect();
-    localStorage.setItem("olive_selfview_pos", JSON.stringify({ x: r.left, y: r.top }));
-  };
-  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
-  addEventListener("resize", () => { const r = box.getBoundingClientRect(); if (box.style.top) place(r.left, r.top); });
-
-  if (userHidden) { img.removeAttribute("src"); return; }   // stop streaming while hidden
+    if (userHidden) { img.removeAttribute("src"); return; }   // stop streaming while hidden
     img.src = url();
   }
   img.addEventListener("load", () => { live = true; update(); });   // first MJPEG frame arrived

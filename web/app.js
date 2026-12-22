@@ -110,18 +110,21 @@ const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now(
 Object.assign(S, { lastTouch: 0, pointerXY: null, cursorXY: null, pinching: false, pinchEl: null, pinchXY: null, pinchLock: false, pinchT: null,
   shownContent: [], why: {}, gazeItem: null, cheaper: [] });
 const STEADY = {}, DRAWN = new WeakMap();
+let steadyPass = 0;   // bumped by every render(): steadyDue() only looks at values the current screen still reads
 function steady(key, value, hold = 15000, settle = 1500, busy = layoutBusy) {
   const v = JSON.stringify(value ?? null), now = performance.now();
   const s = STEADY[key] || (STEADY[key] = { shown: v, since: -Infinity, next: v, nextSince: now });
   if (v !== s.next) { s.next = v; s.nextSince = now; }
-  Object.assign(s, { hold, settle, busy });
+  Object.assign(s, { hold, settle, busy, pass: steadyPass });
   if (s.next !== s.shown && now - s.nextSince >= settle && now - s.since >= hold && !busy()) { s.shown = s.next; s.since = now; }
   return JSON.parse(s.shown);
 }
 // a held-back change is ready to show (checked by the timer, so it also arrives when the hub is quiet)
 function steadyDue() {
   const now = performance.now();
-  return Object.values(STEADY).some((s) => s.next !== s.shown && now - s.nextSince >= s.settle && now - s.since >= s.hold && !s.busy());
+  // A value the current screen no longer reads (e.g. "featured" after leaving the menu) is skipped:
+  // it can never be shown here, so it would make the timer re-render every 500 ms without end.
+  return Object.values(STEADY).some((s) => s.pass === steadyPass && s.next !== s.shown && now - s.nextSince >= s.settle && now - s.since >= s.hold && !s.busy());
 }
 // the guest opened another screen or category: the layout changes anyway, so show settled changes now
 function steadyFlush() {
@@ -149,6 +152,7 @@ function setHtml(el, html) {
 
 function render() {
   if (!S.menu || !S.ctx) return;
+  steadyPass++;
   const c = S.ctx, u = c.user;
   const ad = c.adaptive || {};
   if (S.screen !== S.drawnScreen || S.cat !== S.drawnCat) { steadyFlush(); S.drawnScreen = S.screen; S.drawnCat = S.cat; }

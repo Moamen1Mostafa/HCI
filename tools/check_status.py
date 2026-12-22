@@ -1,7 +1,7 @@
 """
 One-screen project status: the Python environment, what is running, and every Phase IV rubric item.
 
-    ./check.sh                       (or: .venv/bin/python -m tools.check_status)
+    ./check.sh                       (or: .venv/bin/python -m tools.check_status; Windows: .venv\\Scripts\\python -m tools.check_status)
 
 Only reads files; changes nothing.
 """
@@ -58,7 +58,12 @@ def environment():
 def running():
     print("\nRunning now")
     try:
-        ps = subprocess.run(["ps", "-Ao", "args"], capture_output=True, text=True).stdout.splitlines()
+        if sys.platform == "win32":  # no `ps -A` on Windows: ask PowerShell for every command line
+            cmd = ["powershell", "-NoProfile", "-Command",
+                   "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }"]
+        else:
+            cmd = ["ps", "-Ao", "args"]
+        ps = subprocess.run(cmd, capture_output=True, text=True).stdout.splitlines()
     except Exception:
         print("  (could not list processes)")
         return
@@ -67,8 +72,9 @@ def running():
     if not hub:
         print(f"  {WARN} not running — start with ./start.sh")
         return
-    py = hub[0].split(" -m hub.hub")[0].strip()  # the path may contain spaces
-    good = ".venv/bin/python" in py
+    py = hub[0].split(" -m hub.hub")[0].strip().strip('"')  # the path may contain spaces
+    norm = py.replace("\\", "/").lower()
+    good = ".venv/bin/python" in norm or ".venv/scripts/python" in norm  # macOS/Linux or Windows venv
     print(f"  {OK if good else BAD} hub running with {py}" + ("" if good else "  <- wrong Python: stop it and use ./start.sh"))
     names = ["camera_server", "gesture_service", "face_service", "emotion_service", "gaze_service",
              "object_service", "action_service", "bluetooth_service"]
@@ -87,8 +93,13 @@ def rubric():
     add(OK, "2  Scenario service (1)", "hub/scenario.py, 11 stages; unit-tested")
 
     unity = os.path.exists(p("ar_unity", "ProjectSettings"))
-    airplay = "ControlCe" in subprocess.run(["sh", "-c", "lsof -nP -iTCP:5000 -sTCP:LISTEN 2>/dev/null"],
-                                             capture_output=True, text=True).stdout
+    airplay = False  # only macOS has the AirPlay Receiver on port 5000; lsof/sh may not exist elsewhere
+    if sys.platform == "darwin":
+        try:
+            airplay = "ControlCe" in subprocess.run(["sh", "-c", "lsof -nP -iTCP:5000 -sTCP:LISTEN 2>/dev/null"],
+                                                     capture_output=True, text=True).stdout
+        except OSError:
+            pass
     port_note = "; port 5000 taken by macOS AirPlay Receiver (turn it off for Unity)" if airplay else ""
     if unity:
         add(WARN if airplay else OK, "3  AR object (2)", "Unity project set up in ar_unity/" + port_note)
