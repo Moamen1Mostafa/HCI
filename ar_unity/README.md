@@ -18,12 +18,17 @@ tablet / gaze / emotion ──► hub (Python) ── TCP :5000, JSON lines ─�
 
 ## Cloning this repo? Get the Vuforia package first
 
-The project is already set up (scene, target database, licence). Only one file is missing from git:
+The project is already set up (scene, target database). Two things are not in git: the licence key (step 3) and
 `Packages/com.ptc.vuforia.engine-11.4.4.tgz` (132 MB, over GitHub's 100 MB limit).
 
 1. developer.vuforia.com → Downloads → *Vuforia Engine 11.4* for Unity → download `add-vuforia-package-11-4-4.unitypackage`.
 2. Open `ar_unity/` in Unity Hub, then double-click the downloaded file → Import. It puts the `.tgz` into `Packages/`.
-3. Open `Assets/OliveAR.unity` and press Play.
+3. **Paste the licence key.** The key is *not* in git (the repo is public; a key pushed there can be copied by anyone).
+   Get it privately from a teammate, or make your own: developer.vuforia.com → *Plan & licenses* → **Get Basic license**.
+   In Unity: *Window → Vuforia Configuration* (or select `Assets/Resources/VuforiaConfiguration.asset`) → **App License Key** → paste.
+   Then stop git from ever picking up your key (run once in the repo folder):
+   `git update-index --skip-worktree ar_unity/Assets/Resources/VuforiaConfiguration.asset`
+4. Open `Assets/OliveAR.unity` and press Play.
 
 ## Setup from scratch (once, about 20 minutes): same versions as Lab 9
 
