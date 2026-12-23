@@ -100,6 +100,7 @@ MIGRATIONS = [
     "ALTER TABLE users ADD COLUMN face_label TEXT",      # name used by the face-ID model
     "ALTER TABLE users ADD COLUMN face_enrolled TEXT",   # when the face was registered
     "ALTER TABLE items ADD COLUMN ar_model TEXT",        # 3D model shown in AR for this dish
+    "ALTER TABLE scenario_log ADD COLUMN table_no TEXT DEFAULT '08'",  # every row before the table picker was Table 08
 ]
 CONTENT_KINDS = ["banner", "offer", "recommendation", "tip", "ar"]
 CONDITION_KEYS = ["meal_period", "emotion", "user_ids", "age_group", "diet", "language", "identified",
@@ -477,9 +478,14 @@ class DB:
         return [self._user(r) for r in self.q("SELECT * FROM users ORDER BY name")]
 
     # ------------------------------------------------------------------ scenario
-    def log_scenario(self, session_id, stage, event, detail, t):
-        self.x("INSERT INTO scenario_log(session_id,stage,event,detail,t,created) VALUES(?,?,?,?,?,?)",
-               (session_id, stage, event, detail, t, now()))
+    def log_scenario(self, session_id, stage, event, detail, t, table_no="08"):
+        self.x("INSERT INTO scenario_log(session_id,stage,event,detail,t,created,table_no) VALUES(?,?,?,?,?,?,?)",
+               (session_id, stage, event, detail, t, now(), table_no))
+
+    def scenario_log_by_table(self, limit=30):
+        """The newest `limit` rows of every table, newest first."""
+        return self.q("SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY table_no ORDER BY id DESC) AS n "
+                      "FROM scenario_log) WHERE n<=? ORDER BY id DESC", (limit,))
 
     def scenario_log(self, session_id=None, limit=40):
         if session_id:

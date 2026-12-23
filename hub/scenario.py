@@ -1,7 +1,7 @@
 """
 Context-awareness service for the project Scenario (rubric item 2).
 
-The Scenario, step by step (what happens at Table 08):
+The Scenario, step by step (what happens at one table; the hub keeps one Scenario per table):
 
   1. idle        nobody at the table              -> attract screen
   2. arrived     camera sees a person / a face     -> screen wakes up
@@ -33,8 +33,10 @@ LABELS = {
 
 
 class Scenario:
-    def __init__(self, db):
+    def __init__(self, db, table="08", on_change=None):
         self.db = db
+        self.table = table
+        self.on_change = on_change  # called after every transition (updates the staff page live)
         self.stage = "idle"
         self.session = None
         self.since = time.time()
@@ -47,14 +49,16 @@ class Scenario:
         if stage == "arrived" or self.session is None:
             self.session = time.strftime("S%y%m%d-%H%M%S-") + secrets.token_hex(2)
         took = now - self.since
-        self.db.log_scenario(self.session, stage, event, detail, now)
+        self.db.log_scenario(self.session, stage, event, detail, now, self.table)
         self.history.append({"stage": stage, "label": LABELS[stage], "event": event, "detail": detail,
                              "t": now, "after_s": round(took, 1)})
         self.history = self.history[-12:]
-        print(f"[scenario] {self.stage} -> {stage}  ({event}{': ' + detail if detail else ''}, after {took:.1f}s)")
+        print(f"[scenario] table {self.table}: {self.stage} -> {stage}  ({event}{': ' + detail if detail else ''}, after {took:.1f}s)")
         self.stage, self.since = stage, now
         if stage == "left":
             self.session = None
+        if self.on_change:
+            self.on_change()
         return True
 
     # ---- events coming from the hub ----
@@ -66,6 +70,8 @@ class Scenario:
     def on_absence_reset(self):
         changed = self._go("left", "absence", "nobody at the table")
         self.stage = "idle"
+        if changed and self.on_change:
+            self.on_change()
         return changed
 
     def on_identified(self, user, source):

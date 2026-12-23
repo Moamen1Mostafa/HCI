@@ -108,7 +108,7 @@
   function preview() { send({ type: "staff_content_preview", row: formRow() }); }
   function renderPreview(p) {
     $("#cf-preview").innerHTML = `<b>Who will see this</b><br>${p.people.map(esc).join(", ") || "<i>nobody (no customer matches)</i>"}
-      <br><small>${p.situations.map(esc).join(" · ")}</small><br>${p.live_now ? `<span class="live">● would show on Table 08 right now</span>` : `<small class="muted">Not showing on Table 08 at this moment.</small>`}`;
+      <br><small>${p.situations.map(esc).join(" · ")}</small><br>${p.live_now ? `<span class="live">● would show on Table ${S.data?.table || "08"} right now</span>` : `<small class="muted">Not showing on Table ${S.data?.table || "08"} at this moment.</small>`}`;
   }
 
   document.addEventListener("click", (e) => {
@@ -157,17 +157,26 @@
 
   // ---------------------------------------------------------------- scenario + study
   function renderStudy() {
-    const d = S.data, sc = d.scenario;
+    const d = S.data, table = P.table || d.table, sc = d.scenarios?.[table];
+    $("#sc-tables").innerHTML = Object.entries(d.scenarios || {}).sort().map(([t, s]) =>
+      `<button class="btn ${t === table ? "primary" : "outline"}" data-sc-table="${t}">Table ${t}${s.stage === "idle" ? "" : " · " + esc(s.stage)}</button>`).join("");
+    $("#sc-title").textContent = `Scenario now · Table ${table}`;
     if (sc) {
       const idx = sc.steps.indexOf(sc.stage);
       $("#sc-now").innerHTML = `<div class="steps-mini">${sc.steps.map((s, i) => `<span class="${i < idx ? "done" : i === idx ? "now" : ""}">${s}</span>`).join("")}</div>
         <p><b>${esc(sc.label)}</b> for ${sc.for_s}s · session ${esc(sc.session || "—")}</p>`;
     }
-    $("#sc-log").innerHTML = (d.scenario_log || []).map((r) => `<tr><td>${r.created.slice(11, 19)}</td><td><b>${esc(r.stage)}</b></td><td>${esc(r.event)}${r.detail ? " · " + esc(r.detail) : ""}</td><td><small>${esc(r.session_id || "")}</small></td></tr>`).join("");
+    $("#sc-log").innerHTML = (d.scenario_log || []).filter((r) => r.table_no === table).map((r) => `<tr><td>${r.created.slice(11, 19)}</td><td><b>${esc(r.stage)}</b></td><td>${esc(r.event)}${r.detail ? " · " + esc(r.detail) : ""}</td><td><small>${esc(r.session_id || "")}</small></td></tr>`).join("")
+      || `<tr><td colspan="4" class="muted">Nothing has happened at this table yet.</td></tr>`;
     $("#ex-list").innerHTML = (d.experiments || []).map((p) => `<tr><td><b>${esc(p.pid)}</b><br><small>${esc(p.age || "")}</small></td><td>${p.conditions.join(" → ")}</td>
       <td>${p.trials.map((t) => `${t.condition}: ${t.n}`).join("<br>") || "—"}</td><td>${p.questionnaires.join(", ") || "—"}</td></tr>`).join("")
       || `<tr><td colspan="4" class="muted">No participants yet.</td></tr>`;
   }
+
+  $("#sc-tables").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sc-table]");
+    if (b) { P.table = b.dataset.scTable; renderStudy(); }
+  });
 
   window.renderPhase4 = () => {
     if (!S.data?.contents) return;

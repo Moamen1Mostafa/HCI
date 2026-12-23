@@ -48,7 +48,7 @@ function render() {
   const count = (f) => d.orders.filter((o) => (f === "active" ? !["completed", "cancelled"].includes(o.status) : o.status === f)).length;
   $("#filters").innerHTML = FILTERS.map(([k, n]) => `<button class="btn ${S.filter === k ? "on" : "outline"}" data-filter="${k}">${n} · ${count(k)}</button>`).join("");
   $("#stats").innerHTML = [["Orders today", d.stats.orders_today], ["Sales today", "EGP " + d.stats.sales_today],
-    ["Ordered by hand gestures", d.stats.gesture_orders], ["At Table 08 now", d.table_user || "Guest / nobody"]]
+    ["Ordered by hand gestures", d.stats.gesture_orders], [`At Table ${d.table} now`, d.table_user || "Guest / nobody"]]
     .map(([l, v]) => `<div class="panel"><b>${esc(v)}</b><small>${l}</small></div>`).join("");
   const list = d.orders.filter((o) => (S.filter === "active" ? !["completed", "cancelled"].includes(o.status) : o.status === S.filter));
   $("#orders").innerHTML = list.map(orderHtml).join("") || `<div class="panel empty">No ${S.filter} orders.</div>`;

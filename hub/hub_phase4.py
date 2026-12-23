@@ -17,7 +17,6 @@ from datetime import datetime
 
 from common.protocol import ROOT, encode
 
-TABLE = "08"
 GAZE_DIR = os.path.join(ROOT, "experiments", "gaze")
 SKELETON_ACTIONS = {  # $1 skeleton action -> what it does
     "wave": "Call a waiter",
@@ -156,8 +155,8 @@ class Phase4Mixin:
         print(f"[hub] action ({src}): {name} {msg.get('score', 0):.2f} -> {meaning}")
         if (src == "skeleton" and name == "wave") or (src == "object" and name == "shake"):
             user = self.active_user()
-            self.db.add_assist(TABLE, (user["name"] if user else "Guest") + f" ({name})")
-            self.broadcast({"type": "staff_alert", "text": f"Table {TABLE} waved for help"}, to=self.staff_clients())
+            self.db.add_assist(self.table, (user["name"] if user else "Guest") + f" ({name})")
+            self.broadcast({"type": "staff_alert", "text": f"Table {self.table} waved for help"}, to=self.staff_clients())
             self.push_staff()
         if src == "object" and name == "lift":
             feat = (self.context or {}).get("featured") or ["m1"]
@@ -245,7 +244,7 @@ class Phase4Mixin:
     # ================================================================ customer UI messages
     def ui_screen(self, client, msg):
         self.env["last_ui"] = time.time()
-        if self.scenario.on_screen(msg.get("screen"), self.active_user()):
+        if self.scenario_of(client.table).on_screen(msg.get("screen"), self.active_user()):
             self.recompute()
 
     def ui_screen_size(self, client, msg):

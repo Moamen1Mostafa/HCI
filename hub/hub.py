@@ -35,7 +35,7 @@ from hub.hub_phase4 import Phase4Mixin
 from hub.scenario import Scenario
 from hub.websocket import WebSocketServer
 
-TABLE = "08"
+DEFAULT_TABLE = "08"
 GAME_TTL = 300  # seconds a QR code stays valid
 
 
@@ -80,13 +80,17 @@ class Hub(Phase4Mixin):
         self.context = None
         self.ip = lan_ip()
         # Phase IV
-        self.scenario = Scenario(self.db)
         self.contents = self.db.contents()
         self.module_socks = {}     # module name -> socket (hub can send commands, e.g. face enrolment)
         self.module_lock = threading.Lock()
         self.ar_clients = []       # Unity apps connected on the AR port
         self.ar_last = None
         self.face_user_label = None
+        self.tables = [f"{n:02d}" for n in range(1, self.cfg["hub"].get("tables", 12) + 1)]
+        self.table = DEFAULT_TABLE  # the table picked last: the camera, Face ID and Bluetooth belong to it
+        self.scenarios = {t: Scenario(self.db, t, self.push_staff) for t in self.tables}  # one story per table
+        self.contexts = {}         # table -> last context sent to its tablets
+        self.game_tables = {}      # game token -> table
         self.face_seen = 0
         self.exp = None            # running experiment trial
         self.gaze_file = None      # open CSV for the current session/trial (x, y like labs/data-6.csv)
@@ -100,6 +104,17 @@ class Hub(Phase4Mixin):
     def staff_clients(self):
         return [c for c in self.clients if c.alive and getattr(c, "role", "") == "staff"]
 
+    @property
+    def scenario(self):
+        """Scenario of the table with the camera (sensor events go here)."""
+        return self.scenarios[self.table]
+
+    def scenario_of(self, table):
+        return self.scenarios.get(table, self.scenario)
+
+    def at_table(self, table):
+        return [c for c in self.customers() if c.table == table]
+
     def broadcast(self, msg, to=None):
         for c in (to if to is not None else self.customers()):
             c.send_json(msg)
@@ -110,22 +125,33 @@ class Hub(Phase4Mixin):
         return self.db.user(self.user["id"])  # always fresh from the database (points etc.)
 
     def recompute(self, force=False):
+        """The sensors and the guest are shared; the scenario stage (and content that depends on it) is per table."""
         with self.lock:
-            ctx = context_engine.compute(self.menu, self.active_user(), self.env, self.cfg, hour_override=self.hour_override,
-                                         contents=self.contents, attention=self.db.attention(),
-                                         scenario_stage=self.scenario.stage)
-            ctx["scenario"] = self.scenario.state()
-            ctx["experiment"] = {k: self.exp[k] for k in ("pid", "condition", "task_id")} if self.exp else None
-            ctx["modules"] = {m: (time.time() - t) < 12 for m, t in self.modules.items()}
-            ctx["hour_overridden"] = self.hour_override is not None
-            ctx["table"] = TABLE
-            if ctx["user"]:
-                ctx["user"]["ledger"] = self.db.ledger(ctx["user"]["id"])
-            changed = force or ctx != self.context
-            self.context = ctx
-        if changed:
-            self.broadcast({"type": "context", "context": ctx})
-            self.push_ar(ctx["adaptive"].get("ar_item"))
+            camera_table, changed = self.table, {}
+            for table in {camera_table, *(c.table for c in self.customers())}:
+                ctx = self.context_for(table)
+                if force or ctx != self.contexts.get(table):
+                    changed[table] = ctx
+                self.contexts[table] = ctx
+            self.context = self.contexts[camera_table]
+        for table, ctx in changed.items():
+            self.broadcast({"type": "context", "context": ctx}, to=self.at_table(table))
+        if camera_table in changed:
+            self.push_ar(changed[camera_table]["adaptive"].get("ar_item"))
+
+    def context_for(self, table):
+        scenario = self.scenario_of(table)
+        ctx = context_engine.compute(self.menu, self.active_user(), self.env, self.cfg, hour_override=self.hour_override,
+                                     contents=self.contents, attention=self.db.attention(),
+                                     scenario_stage=scenario.stage)
+        ctx["scenario"] = scenario.state()
+        ctx["experiment"] = {k: self.exp[k] for k in ("pid", "condition", "task_id")} if self.exp else None
+        ctx["modules"] = {m: (time.time() - t) < 12 for m, t in self.modules.items()}
+        ctx["hour_overridden"] = self.hour_override is not None
+        ctx["table"] = table
+        if ctx["user"]:
+            ctx["user"]["ledger"] = self.db.ledger(ctx["user"]["id"])
+        return ctx
 
     def push_staff(self):
         if not self.staff_clients():
@@ -133,14 +159,15 @@ class Hub(Phase4Mixin):
         self.broadcast({"type": "staff_data", "orders": self.db.orders(include_closed=True, limit=40),
                         "assists": self.db.assists(), "stats": self.db.stats(), "menu": self.menu,
                         "redemptions": self.db.redemptions(), "nearby": self.nearby_public(),
-                        "table_user": self.user["name"] if self.user else None,
+                        "table": self.table, "table_user": self.user["name"] if self.user else None,
                         # Phase IV
                         "contents": self.contents, "audit": self.db.audit_log(25),
                         "users": [{"id": u["id"], "name": u["name"], "age_group": u["age_group"], "diet": u["diet"],
                                    "language": u["language"], "face": bool(u.get("face_enrolled"))} for u in self.db.all_users()],
                         "attention": self.db.attention(), "gaze_points": self.gaze_recent[-4000:],
-                        "screen_px": self.screen_px, "scenario": self.scenario.state(),
-                        "scenario_log": self.db.scenario_log(limit=30),
+                        "screen_px": self.screen_px,
+                        "scenarios": {t: s.state() for t, s in self.scenarios.items()},
+                        "scenario_log": self.db.scenario_log_by_table(limit=30),
                         "matched": [c["id"] for c in (self.context or {}).get("content", [])],
                         "experiments": self.db.exp_participants()}, to=self.staff_clients())
 
@@ -258,8 +285,9 @@ class Hub(Phase4Mixin):
     # ================================================================ WebSocket
     def on_connect(self, client):
         client.role = "customer"
+        client.table, client.table_chosen = self.table, False
         self.clients.add(client)
-        client.send_json({"type": "init", "menu": self.menu, "rewards": self.db.rewards(),
+        client.send_json({"type": "init", "tables": self.tables, "menu": self.menu, "rewards": self.db.rewards(),
                           "server_ip": self.ip, "http_port": self.cfg["hub"]["http_port"],
                           "users": [{"id": u["id"], "name": u["name"]} for u in self.db.all_users()]})
         client.send_json({"type": "bt_devices", "devices": self.nearby_public()})
@@ -280,14 +308,26 @@ class Hub(Phase4Mixin):
             client.send_json({"type": "error", "for": t, "text": str(e)})
 
     # ---------------- customer actions ----------------
+    def ui_set_table(self, client, msg):
+        """This tablet stands on table N: its orders, staff calls and game codes carry that number."""
+        if msg.get("table") not in self.tables:
+            raise ValueError("Unknown table.")
+        old, moved = client.table, client.table_chosen and client.table != msg["table"]
+        client.table = self.table = msg["table"]
+        client.table_chosen = True
+        if moved and not self.at_table(old):
+            self.scenarios[old].on_absence_reset()  # the only tablet left that table: its story ends
+        self.recompute(force=True)
+        self.push_staff()
+
     def ui_place_order(self, client, msg):
         user = self.active_user()
         order = self.db.place_order(msg.get("key"), user["id"] if user else None, msg.get("items", []),
-                                    msg.get("input_mode", "touch"), TABLE)
+                                    msg.get("input_mode", "touch"), client.table)
         print(f"[hub] order {order['ref']} EGP {order['total']} by {order['user_name']} ({order['input_mode']})")
         client.send_json({"type": "order_result", "ok": True, "order": order})
         if not order.get("duplicate"):
-            self.scenario.on_order(order["ref"])
+            self.scenario_of(client.table).on_order(order["ref"])
             self.recompute()
         self.push_staff()
 
@@ -325,20 +365,21 @@ class Hub(Phase4Mixin):
 
     def ui_end_session(self, client, msg):
         self.guest_forced = bool(self.user)  # the phone may still be near: don't re-sign-in instantly
-        self.scenario.on_absence_reset()
-        self.broadcast({"type": "reset_session"})
+        self.scenario_of(client.table).on_absence_reset()
+        self.broadcast({"type": "reset_session"}, to=self.at_table(client.table))
         self.recompute(force=True)
 
     def ui_call_staff(self, client, msg):
         user = self.active_user()
-        self.db.add_assist(TABLE, user["name"] if user else "Guest")
-        client.send_json({"type": "toast", "text": f"A member of staff is on the way to Table {TABLE}.", "kind": "ok"})
-        self.broadcast({"type": "staff_alert", "text": f"Table {TABLE} needs help"}, to=self.staff_clients())
+        self.db.add_assist(client.table, user["name"] if user else "Guest")
+        client.send_json({"type": "toast", "text": f"A member of staff is on the way to Table {client.table}.", "kind": "ok"})
+        self.broadcast({"type": "staff_alert", "text": f"Table {client.table} needs help"}, to=self.staff_clients())
         self.push_staff()
 
     def ui_game_session(self, client, msg):
         token = self.db.new_game(msg.get("game"))
-        url = f"http://{self.ip}:{self.cfg['hub']['http_port']}/game.html?t={token}"
+        self.game_tables[token] = client.table
+        url = f"http://{self.ip}:{self.cfg['hub']['http_port']}/game.html?t={token}&table={client.table}"
         client.send_json({"type": "game_session", "token": token, "url": url, "game": msg.get("game"), "expires_in": GAME_TTL})
 
     def ui_game_join(self, client, msg):  # sent by the phone page
@@ -354,7 +395,7 @@ class Hub(Phase4Mixin):
         else:
             self.db.use_game(s["token"])
             res = {"ok": True, "game": s["game"]}
-            self.scenario.on_game(s["game"])
+            self.scenario_of(self.game_tables.pop(s["token"], None)).on_game(s["game"])
             self.broadcast({"type": "game_connected", "token": s["token"]})
         client.send_json(dict(res, type="game_join_result"))
 
@@ -368,7 +409,7 @@ class Hub(Phase4Mixin):
         self.guest_forced = False
         self.env["user_source"] = "demo" if self.user else None
         if self.user:
-            self.scenario.on_identified(self.user, "demo")
+            self.scenario_of(client.table).on_identified(self.user, "demo")
         self.recompute()
 
     def ui_demo_set_beacon(self, client, msg):
@@ -405,7 +446,7 @@ class Hub(Phase4Mixin):
         if t == "staff_set_status":
             order, posted = self.db.set_status(int(msg["order_id"]), msg["status"], who, staff["role"])
             self.broadcast({"type": "order_status", "ref": order["ref"], "status": order["status"], "points_posted": posted})
-            self.scenario.on_status(order["status"], order["ref"])
+            self.scenario_of(order["table_no"]).on_status(order["status"], order["ref"])
             self.recompute()
         elif t == "staff_set_available":
             self.db.set_available(msg["item_id"], msg["available"], who)
@@ -441,7 +482,7 @@ class Hub(Phase4Mixin):
                         self.user, self.env["user_source"], self.face_user_label = None, None, None
                     self.scenario.on_absence_reset()
                     self.close_gaze_file()
-                    self.broadcast({"type": "reset_session"})  # shared device: clear for the next customer
+                    self.broadcast({"type": "reset_session"}, to=self.at_table(self.table))  # shared device: clear for the next customer
             self.recompute()
 
     def http_server(self):

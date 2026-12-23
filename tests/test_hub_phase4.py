@@ -148,6 +148,16 @@ class ScenarioFlow(unittest.TestCase):
         self.assertEqual(stages, ["arrived", "identified", "greeted", "browsing", "ordered", "preparing",
                                   "served", "completed", "playing", "left"])
 
+    def test_one_story_per_table(self):
+        db = fresh_db()
+        a, b = Scenario(db, "03"), Scenario(db, "11")
+        a.on_screen("menu", None)
+        a.on_order("OT-200")
+        b.on_presence(True)
+        self.assertEqual((a.stage, b.stage), ("ordered", "arrived"))
+        rows = db.scenario_log_by_table(limit=2)
+        self.assertEqual([(r["table_no"], r["stage"]) for r in rows], [("11", "arrived"), ("03", "ordered"), ("03", "browsing")])
+
 
 class Experiments(unittest.TestCase):
     def test_trial_logging(self):

@@ -16,6 +16,7 @@ import sys
 import time
 
 from common.protocol import LineReader, encode, load_config
+from hub.hub_phase4 import HAND_IN_USE_S
 
 CFG = load_config()
 H = CFG["hub"]
@@ -112,6 +113,8 @@ def main():
     tab.wait(lambda m: m["type"] == "context" and "cup" in m["context"]["objects"])
     ok("YOLO objects -> context")
     act = module("actions")
+    # The hub ignores skeleton actions just after the tablet was used (and just after it starts).
+    time.sleep(HAND_IN_USE_S + 0.5)
     act.sendall(encode({"type": "action", "source": "skeleton", "name": "wave", "score": 0.7}))
     tab.wait(lambda m: m["type"] == "action" and m["name"] == "wave")
     ok("$1 action -> tablet")

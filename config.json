@@ -4,7 +4,8 @@
     "module_port": 5050,
     "websocket_port": 8765,
     "http_port": 8000,
-    "ar_port": 5000
+    "ar_port": 5000,
+    "tables": 12
   },
   "gesture": {
     "camera_index": 0,

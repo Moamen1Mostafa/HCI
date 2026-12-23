@@ -51,7 +51,7 @@
 
   <!-- session bar -->
   <div id="session">
-    <div class="sess-left"><b>Table 08</b><span class="slash">/</span><b id="sess-who">Welcome, guest</b></div>
+    <div class="sess-left"><b>Table <span data-tno>08</span></b><span class="slash">/</span><b id="sess-who">Welcome, guest</b></div>
     <div class="sess-mid"><span id="sess-status">Camera off</span><span id="sess-emotion" class="emo-chip hidden"></span></div>
     <div class="row" style="gap:4px"><button class="link-btn hidden" data-target id="btn-profile">My profile</button>
     <button class="link-btn" data-target id="btn-help">Help / Call staff</button></div>
@@ -70,7 +70,7 @@
       </div>
       <div class="welcome-side">
         <div class="welcome-top">
-          <span class="status"><svg><use href="#i-check"/></svg>Table 08</span>
+          <label class="status table-pick"><svg><use href="#i-check"/></svg>Table <select id="table-pick" aria-label="Choose your table"><option>08</option></select></label>
           <button class="link-btn" data-target id="btn-lang">English / العربية</button>
         </div>
         <h1 id="welcome-title">A place at<br>the table.</h1>
@@ -81,7 +81,7 @@
         <button class="btn outline wide" data-target id="btn-signin">Sign in with your phone</button>
         <p class="fine center" id="signin-hint">Bring your registered phone close. We recognise it by Bluetooth.</p>
         <div class="welcome-foot">
-          <button class="link-btn" data-target data-help>Help / Call staff · Table 08</button>
+          <button class="link-btn" data-target data-help>Help / Call staff · Table <span data-tno>08</span></button>
           <p class="fine center" id="welcome-cam">Camera off · Hand control is always optional</p>
           <p class="fine center hand-invite">✋ Raise an open palm to the camera to start with hand control</p>
         </div>
@@ -263,7 +263,7 @@
   <div id="signin" class="scrim hidden">
     <div class="modal small-modal" style="width:min(560px,92vw)">
       <button class="icon-btn close" data-close="signin" data-target aria-label="Close" style="top:22px;right:22px"><svg><use href="#i-x"/></svg></button>
-      <span class="status"><svg><use href="#i-bt"/></svg>Bluetooth · Table 08</span>
+      <span class="status"><svg><use href="#i-bt"/></svg>Bluetooth · Table <span data-tno>08</span></span>
       <h2 class="serif-lg" id="si-title">Sign in with your phone</h2>
       <p class="muted" id="si-text">Turn on Bluetooth and open your phone's Bluetooth settings so it is visible. Phones near this table appear below.</p>
       <div id="si-devices" style="width:100%"></div>
@@ -284,7 +284,7 @@
     <div class="modal help-modal">
       <button class="icon-btn close" data-close="help" data-target aria-label="Close"><svg><use href="#i-x"/></svg></button>
       <h2 class="serif-lg">Help, gestures &amp; privacy</h2>
-      <div class="row"><button class="btn primary" data-target id="btn-staff">Call staff to Table 08</button>
+      <div class="row"><button class="btn primary" data-target id="btn-staff">Call staff to Table <span data-tno>08</span></button>
         <button class="btn outline" data-target id="btn-touch">Use touch instead</button></div>
       <div class="help-grid">
         <div><span>✋</span><b>Raise palm</b>Turn hand control on</div>

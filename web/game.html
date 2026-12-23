@@ -36,14 +36,15 @@
    The tablet's Bluetooth scan checks the restaurant beacon; the hub only accepts
    this phone if the QR token is valid, unused, not expired and the beacon is in range. */
 const token = new URLSearchParams(location.search).get("t");
+const TABLE = (new URLSearchParams(location.search).get("table") || "").match(/^\d{2}$/)?.[0] || "08";
 const V = document.getElementById("view");
-const head = `<div class="wordmark">OLIVE / TABLE</div><span class="status" style="align-self:flex-start"><svg><use href="#i-check"/></svg>Table 08 · Game hand-off</span>`;
+const head = `<div class="wordmark">OLIVE / TABLE</div><span class="status" style="align-self:flex-start"><svg><use href="#i-check"/></svg>Table ${TABLE} · Game hand-off</span>`;
 let game = "trivia";
 
 function p01() {
   V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-bt"/></svg></div><h1>A quick connection check.</h1>
     <p class="lead" style="margin:0">Allow Bluetooth to connect this phone to the table's game session.</p>
-    <p class="fine">Keep your phone near Table 08. No personal details are needed.</p>
+    <p class="fine">Keep your phone near Table ${TABLE}. No personal details are needed.</p>
     <button class="btn primary" id="allow">Allow Bluetooth</button><button class="btn outline" id="later">Not now</button>
     <p class="fine">Demo session · No personal data needed. Your order stays on the table tablet.</p>`;
   document.getElementById("allow").onclick = verify;
@@ -52,7 +53,7 @@ function p01() {
 
 function verify() {
   V.innerHTML = `${head}<div class="panel"><span class="status"><svg><use href="#i-check"/></svg>Verifying</span>
-    <h2 style="margin-top:14px">Checking your connection…</h2><p class="muted">Looking for the restaurant's Bluetooth beacon at Table 08.</p></div>`;
+    <h2 style="margin-top:14px">Checking your connection…</h2><p class="muted">Looking for the restaurant's Bluetooth beacon at Table ${TABLE}.</p></div>`;
   const ws = new WebSocket(`ws://${location.hostname}:8765`);
   ws.onopen = () => ws.send(JSON.stringify({ type: "game_join", token }));
   ws.onmessage = (e) => {
@@ -66,14 +67,14 @@ function verify() {
 
 function p02() {
   V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-check"/></svg></div><h1>You're connected.</h1>
-    <p class="lead" style="margin:0">Verified at Table 08. Enjoy the game while your food is on its way.</p>
+    <p class="lead" style="margin:0">Verified at Table ${TABLE}. Enjoy the game while your food is on its way.</p>
     <button class="btn primary" id="open">Open game</button>`;
   document.getElementById("open").onclick = () => ({ trivia, tap, memory }[game] || trivia)();
 }
 
 function p03(m) {
   const steps = m.code === "beacon"
-    ? ["Make sure you're seated inside the restaurant.", "Keep your phone near Table 08.", "Return here and tap Try again."]
+    ? ["Make sure you're seated inside the restaurant.", `Keep your phone near Table ${TABLE}.`, "Return here and tap Try again."]
     : m.code === "expired" || m.code === "used" ? ["Go back to the tablet.", "Tap New code.", "Scan the new code with your camera."]
     : ["Connect to the restaurant Wi-Fi.", "Keep this page open.", "Tap Try again."];
   V.innerHTML = `${head}<div class="bt-icon"><svg><use href="#i-btoff"/></svg></div>

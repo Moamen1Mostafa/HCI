@@ -57,6 +57,8 @@ hr { border: 0; border-top: 1px solid var(--divider); margin: 20px 0; width: 100
 .status { display: inline-flex; align-items: center; gap: 8px; background: var(--sage); color: var(--forest); font-size: 12px; font-weight: 600;
   padding: 7px 12px; border-radius: 8px; }
 .status svg { width: 16px; height: 16px; }
+.table-pick { cursor: pointer; }
+.table-pick select { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 32px; }
 .status.warn { background: var(--terra-soft); color: var(--terracotta); }
 .tagline { display: inline-block; background: var(--terra-soft); color: var(--terracotta); font-size: 11px; letter-spacing: .6px; text-transform: uppercase;
   padding: 5px 9px; border-radius: 6px; margin-bottom: 14px; font-weight: 500; }

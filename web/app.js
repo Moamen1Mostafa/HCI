@@ -18,6 +18,7 @@ const S = {
   orderKey: null, sending: false, lastOrder: null, devices: [], regMac: null, redeemId: null,
   game: null, gameTimer: null, lastCursor: 0, hoverEl: null, trail: [],
   users: [], profile: null, lastAction: null,
+  table: localStorage.getItem("olive_table") || "08",   // which table this tablet stands on
 };
 
 // ================================================================ socket
@@ -32,7 +33,7 @@ function send(m) { return S.ws && S.ws.readyState === 1 && S.ws.send(JSON.string
 
 function onMessage(m) {
   switch (m.type) {
-    case "init": S.menu = m.menu; S.rewards = m.rewards; S.users = m.users || []; fillDemoLists(); render(); break;
+    case "init": S.menu = m.menu; S.rewards = m.rewards; S.users = m.users || []; fillDemoLists(); fillTables(m.tables || [S.table]); render(); break;
     case "menu": S.menu = m.menu; dropUnavailable(); render(); break;
     case "context": onContext(m.context); break;
     case "bt_devices": S.devices = m.devices; renderDevices(); break;
@@ -74,12 +75,28 @@ const photo = (i, big) => {
 
 // ================================================================ context
 function onContext(ctx) {
+  ctx.table = S.table;   // the context is shared, the table number belongs to this tablet
   const prev = S.ctx;
   S.ctx = ctx;
   if (prev && prev.user?.id !== ctx.user?.id) { S.cat = null; S.profile = null; }
   render();
   if (S.sheetItem) renderCheaper();
 }
+
+// ================================================================ table number (picked on the welcome screen)
+function fillTables(tables) {
+  if (!tables.includes(S.table)) S.table = tables[0];
+  $("#table-pick").innerHTML = tables.map((t) => `<option>${t}</option>`).join("");
+  setTable(S.table);
+}
+function setTable(t) {
+  S.table = $("#table-pick").value = t;
+  if (S.ctx) S.ctx.table = t;
+  localStorage.setItem("olive_table", t);
+  $$("[data-tno]").forEach((el) => { el.textContent = t; });
+  send({ type: "set_table", table: t });
+}
+$("#table-pick").addEventListener("change", (e) => { setTable(e.target.value); render(); });
 
 // ================================================================ navigation
 function go(screen) {

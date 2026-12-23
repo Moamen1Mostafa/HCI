@@ -119,7 +119,7 @@
     <div class="three">
       <div class="panel"><h2>Table assistance</h2><div id="assist"></div></div>
       <div class="panel"><h2>Reward receipts</h2><div id="redeems"></div></div>
-      <div class="panel"><h2>Bluetooth · Table 08</h2><div id="nearby"></div></div>
+      <div class="panel"><h2>Bluetooth · phones nearby</h2><div id="nearby"></div></div>
     </div>
   </section>
 
@@ -186,8 +186,9 @@
 
   <!-- Phase IV: scenario + experiments -->
   <section class="staff-wrap hidden" id="v-study">
-    <div class="menu-intro"><div><h1>The table's story.</h1><p class="lead">Context-aware scenario at Table 08, and the progress of the user study.</p></div></div>
-    <div class="panel"><h2>Scenario now</h2><div id="sc-now"></div></div>
+    <div class="menu-intro"><div><h1>The table's story.</h1><p class="lead">Context-aware scenario of each table, and the progress of the user study.</p></div></div>
+    <div class="row" id="sc-tables" style="flex-wrap:wrap;margin-bottom:20px" aria-label="Choose a table"></div>
+    <div class="panel"><h2 id="sc-title">Scenario now</h2><div id="sc-now"></div></div>
     <div class="two" style="margin-top:20px">
       <div class="panel"><h2>Scenario log</h2><table><thead><tr><th>Time</th><th>Stage</th><th>Caused by</th><th>Session</th></tr></thead><tbody id="sc-log"></tbody></table></div>
       <div class="panel"><h2>User study</h2><p class="muted small">Run sessions from the tablet: Context panel → Experiment mode. Export with <code>python -m tools.export_experiments</code>, analyse with <code>python -m analysis.analyze_experiments</code>.</p>
